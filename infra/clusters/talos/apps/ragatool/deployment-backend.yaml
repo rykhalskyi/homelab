@@ -38,7 +38,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: backend
-          image: ghcr.io/rykhalskyi/ragatool-backend:sha-73be03afc232b53baa56212910ea3484d09ecab2@sha256:d380034fbf9763cd4b231094c200950ebadbe577ab37e91e03ec3817af21af3c
+          image: ghcr.io/rykhalskyi/ragatool-backend:sha-cf9d28324b3d40bb517aa4d0a35f43c85264a47c@sha256:5ec6e3c1d89340b5d3fffc4bb80a8f62e5437180f96294cf4fc0051860f9e2a4
           imagePullPolicy: IfNotPresent
           workingDir: /data
           command:
