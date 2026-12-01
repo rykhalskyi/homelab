@@ -1,0 +1,76 @@
+# Pop!_OS on KubeVirt, mirroring the Omarchy VM's hardware.
+#
+# Run state is Manual: upload the ISO first, then `virtctl start popos -n vms`.
+# Do not use Halted here — Flux reconciles this file every 10m, so a `virtctl
+# start` (which flips the VM to Always) is reverted to Halted and the running
+# VM is shut down mid-session. Manual leaves start/stop to virtctl.
+#
+# Pop!_OS uses UEFI; Secure Boot is disabled to match Omarchy (an empty `efi: {}`
+# is interpreted as Secure Boot on, which also demands SMM). No vTPM.
+#
+# The disk and NIC are virtio; the Pop!_OS kernel has virtio-blk/virtio-net
+# built in, so the installer sees the disk with no driver step.
+#
+# CPU is shared with Omarchy: the two VMs are never run at the same time, so
+# their identical requests (2 CPU / 6 GiB) do not stack — a halted VM has no
+# virt-launcher pod and therefore requests nothing. When both are defined but
+# only one is started, the running one gets the same fair share described in
+# ../README.md.
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: popos
+  namespace: vms
+spec:
+  runStrategy: Manual
+  template:
+    metadata:
+      labels:
+        kubevirt.io/domain: popos
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: node-three
+      domain:
+        machine:
+          type: q35
+        firmware:
+          bootloader:
+            efi:
+              secureBoot: false
+        cpu:
+          cores: 4
+        # Same sizing as Omarchy: request 2 CPU but keep 4 vCPUs and cap the
+        # guest at 4 CPU. Only one of Omarchy/Pop!_OS runs at a time, so the
+        # requests never stack on node-three.
+        resources:
+          requests:
+            cpu: "2"
+            memory: 6Gi
+          limits:
+            cpu: "4"
+        devices:
+          disks:
+            - name: harddrive
+              disk:
+                bus: virtio
+              bootOrder: 1
+            - name: iso
+              cdrom:
+                bus: sata
+          inputs:
+            - name: tablet
+              type: tablet
+              bus: usb
+          interfaces:
+            - name: default
+              masquerade: {}
+      networks:
+        - name: default
+          pod: {}
+      volumes:
+        - name: harddrive
+          dataVolume:
+            name: popos-disk
+        - name: iso
+          dataVolume:
+            name: popos-iso

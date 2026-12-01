@@ -1,0 +1,48 @@
+# Pop!_OS install ISO. `source.upload` keeps the volume waiting for
+# `virtctl image-upload`, so the ISO stays on the workstation and never enters
+# Git:
+#
+#   virtctl image-upload dv popos-iso -n vms --size=8Gi \
+#     --image-path=~/isos/pop-os_<version>_amd64_intel_<build>.iso \
+#     --no-create --insecure
+#
+# Download the current ISO from <https://pop.system76.com/> and verify its
+# checksum. 8 GiB is enough for the ~3-4 GiB installer image.
+#
+# CDI 1.66 only accepts `kubevirt` or `archive`; the old `iso` content type was
+# removed. Use `kubevirt`: the upload writes the raw ISO bytes and it is still
+# attached as a CD-ROM in vm.yaml.
+apiVersion: cdi.kubevirt.io/v1beta1
+kind: DataVolume
+metadata:
+  name: popos-iso
+  namespace: vms
+spec:
+  source:
+    upload: {}
+  contentType: kubevirt
+  pvc:
+    accessModes:
+      - ReadWriteOnce
+    storageClassName: local-path
+    resources:
+      requests:
+        storage: 8Gi
+---
+# Persistent Pop!_OS system disk. 60 GiB matches the Omarchy disk and leaves
+# room for the OS, packages and personal files.
+apiVersion: cdi.kubevirt.io/v1beta1
+kind: DataVolume
+metadata:
+  name: popos-disk
+  namespace: vms
+spec:
+  source:
+    blank: {}
+  pvc:
+    accessModes:
+      - ReadWriteOnce
+    storageClassName: local-path
+    resources:
+      requests:
+        storage: 60Gi
