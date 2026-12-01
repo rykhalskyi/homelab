@@ -30,6 +30,18 @@ spec:
     spec:
       nodeSelector:
         kubernetes.io/hostname: node-three
+      # Guest DNS is taken from the launcher pod's resolv.conf (masquerade DHCP
+      # hands the pod's nameservers to the guest). With the default ClusterFirst
+      # policy that is kube-dns (10.96.0.10), but on this Cilium cluster the
+      # guest->ClusterIP DNS path hangs even though IP egress works. The guest
+      # cannot reach the LAN/cluster anyway (see networkpolicy.yaml), so point it
+      # at public resolvers instead; egress DNS (udp/tcp 53) to the internet is
+      # already allowed by the policy.
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - 1.1.1.1
+          - 9.9.9.9
       domain:
         machine:
           type: q35

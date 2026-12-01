@@ -115,6 +115,14 @@ kubectl apply -k infra/clusters/talos/apps/vms
 
 ## Notes / risks
 
+- **Guest DNS (masquerade + Cilium).** `masquerade` hands the guest the launcher
+  pod's nameservers via DHCP. With the default `ClusterFirst` policy that is
+  kube-dns (`10.96.0.10`), but on this Cilium cluster the guest→ClusterIP DNS
+  path hangs even though IP egress works (`curl https://1.1.1.1` succeeds,
+  hostnames don't). The Pop!_OS VM therefore sets `dnsPolicy: None` with public
+  resolvers (`1.1.1.1`, `9.9.9.9`); the policy already allows DNS (udp/tcp 53) to
+  the internet. The guest can't reach the LAN/cluster anyway, so cluster DNS is
+  not needed. Apply the same to Omarchy if its DNS is ever needed.
 - Omarchy explicitly requires Secure Boot and TPM **off**; Pop!_OS is configured
   the same way. Both manifests use UEFI with `secureBoot: false` and no TPM
   device.
