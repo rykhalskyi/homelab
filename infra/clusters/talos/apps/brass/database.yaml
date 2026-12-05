@@ -1,0 +1,15 @@
+# Activate pgvector in the `brass` database. The extension image is mounted by
+# the Cluster; CloudNativePG reconciles this Database resource and runs
+# `CREATE EXTENSION IF NOT EXISTS vector`.
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: brass
+  namespace: brass
+spec:
+  name: brass
+  owner: brass
+  cluster:
+    name: brass
+  extensions:
+    - name: vector

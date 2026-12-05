@@ -20,4 +20,5 @@ resources:
   - rabbitmq
   - transcributed
   - langfuse
+  - brass
   - vms

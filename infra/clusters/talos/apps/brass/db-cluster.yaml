@@ -1,0 +1,42 @@
+# Dedicated PostgreSQL for Brass Section, managed by CloudNativePG.
+#
+# Clean install: the cluster creates the `brass` database owned by `brass`;
+# credentials come from the out-of-band `brass-secrets` Secret (keys
+# `username` / `password`). The app's `DATABASE_URL` uses the same password.
+#
+# - `brass` namespace; PVC on the local-path StorageClass.
+# - Operand image pinned by digest (repo convention).
+# - pgvector is mounted as an Image Volume Extension (PG 18 + K8s ImageVolume);
+#   the `Database` resource activates `CREATE EXTENSION vector` in `brass`.
+# - Backups are intentionally omitted for now: to enable them, copy the
+#   `barmanObjectStore` block from apps/pullini/db-cluster.yaml, add the
+#   `brass/*` prefix to the MinIO cnpg policy, and create a namespaced
+#   `cnpg-minio` Secret in `brass`.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: brass
+  namespace: brass
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.4-system-trixie@sha256:42708a75345b7a48fdd9257b071830783a97fd228529196b6313187a7198e185
+  storage:
+    storageClass: local-path
+    size: 10Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  postgresql:
+    extensions:
+      - name: pgvector
+        image:
+          reference: ghcr.io/cloudnative-pg/pgvector:0.8.1-18-trixie@sha256:6771a7ec350d153939ffeed17b683bd5fbab56c4ce7b2e866029b2866e47edc5
+  bootstrap:
+    initdb:
+      database: brass
+      owner: brass
+      secret:
+        name: brass-secrets
