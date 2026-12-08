@@ -13,7 +13,9 @@ name: talos/brass 1/1 Pin brass image
 #   - workflow_dispatch   -> manual run, optionally pinning a specific SHA.
 #
 # Mirrors update-pullini-image-pin.yml. The GHCR package must be public (or this
-# workflow needs a pull credential).
+# workflow needs a pull credential). The brass *repo* may stay private: automatic
+# runs pass the sha; a manual run with no sha needs a BRASS_REPO_TOKEN secret
+# (read access to rykhalskyi/brass) or an explicit sha input.
 
 on:
   repository_dispatch:
@@ -49,6 +51,7 @@ jobs:
         id: resolve
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRASS_REPO_TOKEN: ${{ secrets.BRASS_REPO_TOKEN }}
           IMAGE: ghcr.io/rykhalskyi/brass
           APP_REPO: rykhalskyi/brass
           INPUT_SHA: ${{ github.event.inputs.sha }}
@@ -57,7 +60,16 @@ jobs:
           set -euo pipefail
           sha="${INPUT_SHA:-${DISPATCH_SHA:-}}"
           if [ -z "$sha" ]; then
-            sha="$(gh api "repos/${APP_REPO}/commits/main" --jq .sha)"
+            # The brass repo is private, so the homelab GITHUB_TOKEN cannot read
+            # it. Prefer a BRASS_REPO_TOKEN PAT (read access to brass) if set;
+            # otherwise fail with guidance instead of a raw 404. Automatic runs
+            # from the brass build workflow always pass a sha and skip this.
+            lookup_token="${BRASS_REPO_TOKEN:-$GH_TOKEN}"
+            if ! sha="$(GH_TOKEN="$lookup_token" gh api "repos/${APP_REPO}/commits/main" --jq .sha 2>/dev/null)" \
+              || [ -z "$sha" ]; then
+              echo "::error::cannot resolve latest ${APP_REPO} main (private repo?). Pass the 'sha' input, or set a BRASS_REPO_TOKEN secret with read access to ${APP_REPO}."
+              exit 1
+            fi
           fi
           tag="sha-${sha}"
           digest="$(docker buildx imagetools inspect "${IMAGE}:${tag}" --format '{{.Manifest.Digest}}')"
