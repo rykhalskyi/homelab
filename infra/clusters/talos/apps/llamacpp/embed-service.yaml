@@ -1,0 +1,17 @@
+# In-cluster OpenAI-compatible embeddings endpoint. LiteLLM is the only client;
+# it maps the alias `embedding-default` onto this Service.
+#   http://llamacpp-embed.llamacpp.svc.cluster.local:8080/v1
+apiVersion: v1
+kind: Service
+metadata:
+  name: llamacpp-embed
+  namespace: llamacpp
+  labels:
+    app: llamacpp-embed
+spec:
+  selector:
+    app: llamacpp-embed
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

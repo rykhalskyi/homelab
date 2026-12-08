@@ -1,0 +1,17 @@
+# In-cluster decision endpoint (Laya). Experiments reach it directly; LiteLLM
+# does not proxy the non-OpenAI /v1/systemone path.
+#   http://llamacpp-laya.llamacpp.svc.cluster.local:8080/v1/systemone
+apiVersion: v1
+kind: Service
+metadata:
+  name: llamacpp-laya
+  namespace: llamacpp
+  labels:
+    app: llamacpp-laya
+spec:
+  selector:
+    app: llamacpp-laya
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

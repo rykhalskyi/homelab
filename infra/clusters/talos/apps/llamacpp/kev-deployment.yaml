@@ -1,0 +1,121 @@
+# Kev-4B (qwen3.5-4B base) — a native *decision model* served via
+# `POST /v1/systemone`, like Laya. llama.cpp detects `qwen35.decision.type = kev`
+# in the GGUF metadata and enables the endpoint; no --embedding/--rerank flag.
+# See https://github.com/ggml-org/llama.cpp/pull/29818.
+#
+# Runs in parallel with the chat router and Laya on node-three. Kev is a 4B
+# causal model, so it is the heavier of the two experiments: `-c 8192` keeps the
+# KV cache small on CPU (the trained 262144 window is not usable here anyway).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llamacpp-kev
+  namespace: llamacpp
+  labels:
+    app: llamacpp-kev
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: llamacpp-kev
+  template:
+    metadata:
+      labels:
+        app: llamacpp-kev
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: node-three
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: download-model
+          image: curlimages/curl:8.16.0@sha256:463eaf6072688fe96ac64fa623fe73e1dbe25d8ad6c34404a669ad3ce1f104b6
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 0
+          command:
+            - /bin/sh
+            - -c
+          args:
+            - |
+              set -eu
+              fetch() {
+                name="$1"
+                url="$2"
+                out="/models/$name"
+                if [ -s "$out" ]; then
+                  echo "model already present: $name"
+                  return 0
+                fi
+                echo "downloading: $name"
+                curl -fL --retry 5 --retry-delay 10 --connect-timeout 20 \
+                  -o "$out.part" "$url"
+                mv "$out.part" "$out"
+              }
+              # ggml-org/Kev-4B-GGUF @ f4624b6..., file 3033489824 bytes,
+              # lfs sha256 33ae6b18926502b2209a1bf7d3b61a350d65938441515c686bb87d226a19eff9.
+              fetch Kev-4B-Q4_K_M.gguf \
+                "https://huggingface.co/ggml-org/Kev-4B-GGUF/resolve/f4624b6bb7072f1bab726a622c1cad3f96030b9e/Kev-4B-Q4_K_M.gguf"
+          volumeMounts:
+            - name: models
+              mountPath: /models
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+      containers:
+        - name: llama-server
+          image: ghcr.io/ggml-org/llama.cpp:server@sha256:10a38e6cc91760ab157f0a0a8546218d35f4a314432a70298abfa3d096829ad7
+          imagePullPolicy: IfNotPresent
+          args:
+            - -m
+            - /models/Kev-4B-Q4_K_M.gguf
+            - -c
+            - "8192"
+            - --host
+            - "0.0.0.0"
+            - --port
+            - "8080"
+            - --no-webui
+          ports:
+            - name: http
+              containerPort: 8080
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: "1"
+              memory: 4Gi
+            limits:
+              cpu: "4"
+              memory: 8Gi
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: llamacpp-kev-models

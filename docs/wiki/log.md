@@ -1,5 +1,22 @@
 # DevOps Wiki — Log
 
+## [2026-12-08] add | auxiliary llama.cpp servers: bge-m3 embeddings + Laya/Kev decision models
+
+Extended [[llama.cpp router on Talos (LAN-only, node-three)]] with three
+single-model llama.cpp servers that run alongside the chat router. A dedicated
+**bge-m3** server (`llamacpp-embed`, GGUF Q8_0, 1024-dim, CLS pooling) runs on
+`node-three` and is exposed through LiteLLM as `embedding-default`; it must be
+separate from the router because the router is `--models-max 1` and `--pooling`
+is per-process (Brass D-17). Two **decision-model** experiments run on
+`node-three`: **Laya** 421M (`modern-bert`) and **Kev-4B** (`qwen35`), served via
+llama.cpp's TypeSafe-compatible `POST /v1/systemone` (llama.cpp PR #29818). All
+three reuse the existing pinned image (build `b12063` > `b11429`, the first with
+`/v1/systemone`) and each has its own PVC/Deployment/Service. Files:
+`embed-*`, `laya-*`, `kev-*` in `infra/clusters/talos/apps/llamacpp/`, plus
+`embedding-default` added to `litellm/configmap.yaml` (config version `7`→`8`).
+Both decision servers fit on the 32 GiB `node-three` beside the router and the
+Omarchy VM.
+
 ## [2026-11-21] revert | drop the gemma4-12b-cpp experiment
 
 Removed the `gemma4-12b-cpp` preset from

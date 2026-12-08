@@ -6,3 +6,14 @@ resources:
   - configmap.yaml
   - deployment.yaml
   - service.yaml
+  # Dedicated embedding server (bge-m3, node-one) — Brass `embedding-default`.
+  - embed-pvc.yaml
+  - embed-deployment.yaml
+  - embed-service.yaml
+  # Decision-model experiments (/v1/systemone, node-three).
+  - laya-pvc.yaml
+  - laya-deployment.yaml
+  - laya-service.yaml
+  - kev-pvc.yaml
+  - kev-deployment.yaml
+  - kev-service.yaml

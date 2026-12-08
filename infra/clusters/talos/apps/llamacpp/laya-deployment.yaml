@@ -1,0 +1,124 @@
+# Laya (421M, modern-bert) — a native *decision model*, not a chat or embedding
+# endpoint. llama.cpp detects `modern-bert.decision.type = laya` in the GGUF
+# metadata and exposes the TypeSafe-compatible `POST /v1/systemone` API; there is
+# no `--embedding`/`--rerank` flag to set (a non-decision load returns 501 on
+# that path). See https://github.com/ggml-org/llama.cpp/pull/29818.
+#
+# Runs in parallel with the chat router and the Kev-4B experiment on node-three.
+# `-c 8192` matches the model's trained context; `--ubatch-size 2048` because
+# Laya evaluates the whole prompt in one batch, so the request must fit it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llamacpp-laya
+  namespace: llamacpp
+  labels:
+    app: llamacpp-laya
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: llamacpp-laya
+  template:
+    metadata:
+      labels:
+        app: llamacpp-laya
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: node-three
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: download-model
+          image: curlimages/curl:8.16.0@sha256:463eaf6072688fe96ac64fa623fe73e1dbe25d8ad6c34404a669ad3ce1f104b6
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 0
+          command:
+            - /bin/sh
+            - -c
+          args:
+            - |
+              set -eu
+              fetch() {
+                name="$1"
+                url="$2"
+                out="/models/$name"
+                if [ -s "$out" ]; then
+                  echo "model already present: $name"
+                  return 0
+                fi
+                echo "downloading: $name"
+                curl -fL --retry 5 --retry-delay 10 --connect-timeout 20 \
+                  -o "$out.part" "$url"
+                mv "$out.part" "$out"
+              }
+              # ggml-org/Laya-GGUF @ 83d83a1..., file 449397728 bytes,
+              # lfs sha256 ac6a51fd7a7907bc9dd61e85f7e6b989f57a635e2232a8f0345f5c51ca6cb3ea.
+              fetch Laya-Q8_0.gguf \
+                "https://huggingface.co/ggml-org/Laya-GGUF/resolve/83d83a173ecc9a04c5360f3a051e82d498c19b69/Laya-Q8_0.gguf"
+          volumeMounts:
+            - name: models
+              mountPath: /models
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+      containers:
+        - name: llama-server
+          image: ghcr.io/ggml-org/llama.cpp:server@sha256:10a38e6cc91760ab157f0a0a8546218d35f4a314432a70298abfa3d096829ad7
+          imagePullPolicy: IfNotPresent
+          args:
+            - -m
+            - /models/Laya-Q8_0.gguf
+            - -c
+            - "8192"
+            - --ubatch-size
+            - "2048"
+            - --host
+            - "0.0.0.0"
+            - --port
+            - "8080"
+            - --no-webui
+          ports:
+            - name: http
+              containerPort: 8080
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: llamacpp-laya-models

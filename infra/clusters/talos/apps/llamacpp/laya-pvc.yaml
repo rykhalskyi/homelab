@@ -1,0 +1,13 @@
+# Laya Q8_0 is ~429 MiB; 1Gi is a comfortable margin.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: llamacpp-laya-models
+  namespace: llamacpp
+spec:
+  storageClassName: local-path
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

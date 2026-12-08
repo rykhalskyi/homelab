@@ -1,6 +1,6 @@
 ---
-tags: [llama-cpp, llm, litellm, open-webui, vscode, talos, kubernetes, flux, lan, node-three, deployment]
-date: 2026-11-21
+tags: [llama-cpp, llm, litellm, open-webui, vscode, talos, kubernetes, flux, lan, node-three, deployment, embedding, bge-m3, decision-model, systemone]
+date: 2026-12-08
 source_count: 0
 ---
 
@@ -19,6 +19,24 @@ The router loads one model at a time (`--models-max 1`) and unloads the previous
 one when a different model is requested. The llama.cpp preset pins a
 4096-token context.
 
+**Two additional llama.cpp servers run alongside the router (added 2026-12-08):**
+
+- **`llamacpp-embed`** on **node-three** — a dedicated single-model server for
+  **bge-m3** (GGUF Q8_0, 1024-dim, CLS pooling), exposed through LiteLLM as
+  `embedding-default`. Brass's hybrid router is its only client. It must be
+  separate from the chat router because the router is `--models-max 1` (an
+  embedding preset would evict the chat model) and `--pooling` is a per-process
+  flag (Brass D-17).
+- **`llamacpp-laya`** (421M, `modern-bert`) and **`llamacpp-kev`** (4B,
+  `qwen35`) on **node-three** — "decision models" served via llama.cpp's
+  TypeSafe-compatible `POST /v1/systemone` API (llama.cpp PR #29818). They are
+  experiments; none of the chat tooling consumes them, and they run in parallel
+  with the router.
+
+All three reuse the **same pinned llama.cpp image** already used by the router
+(`ghcr.io/ggml-org/llama.cpp:server@sha256:10a38e6c…`, build `b12063`, which
+predates nothing — `b12063 > b11429`, the first build with `/v1/systemone`).
+
 ## Working setup
 
 | Piece | Value |
@@ -27,7 +45,7 @@ one when a different model is requested. The llama.cpp preset pins a
 | llama.cpp LAN entry | through LiteLLM only: `https://llm.lan.otakeessen.com/v1` |
 | LiteLLM key | `sk-litellm` (LAN-only dummy, not a security boundary) |
 | Model IDs | `llama3.2-3b-cpp`, `qwen2.5-coder-3b-cpp`, `gemma3-1b-cpp`, `gemma3-4b-cpp`, `qwen3.5-4b-cpp` |
-| Node | `node-three` (`192.168.2.235`), i5-9500 (6 cores / 6 threads), ~24 GB RAM, no GPU |
+| Node | `node-three` (`192.168.2.235`), i5-9500 (6 cores / 6 threads), ~32 GB RAM, no GPU |
 | Image | `ghcr.io/ggml-org/llama.cpp:server@sha256:10a38e6c…` (build `b12063`) |
 | Models | five Q4_K_M GGUFs, ~10.2 GB total, on a 20Gi `local-path` PVC |
 | Resources | requests `1 CPU / 4Gi`; limits `4800m` / `9Gi` |
@@ -45,9 +63,12 @@ flowchart LR
   web["Open WebUI<br/>chat.lan.otakeessen.com"] -->|"LiteLLM Service"| llm["LiteLLM :4000"]
   vsc["VS Code add-in<br/>llm.lan.otakeessen.com/v1"] -->|"HTTPS /v1"| traefik["Traefik<br/>192.168.2.240:443"]
   traefik --> llm
-  llm -->|"openai/<model>-cpp"| router["llama.cpp router :8080"]
+  llm -->|"openai/<model>-cpp"| router["llama.cpp router :8080<br/>(node-three)"]
   router --> child["one child llama-server<br/>loaded on demand"]
   child --> models[("PVC llamacpp-models<br/>/models/*.gguf")]
+  llm -->|"embedding-default"| embed["llamacpp-embed :8080<br/>bge-m3 (node-three)"]
+  exp["Brass router / experiments<br/>(in-cluster)"] -->|"/v1/systemone"| laya["llamacpp-laya :8080<br/>421M (node-three)"]
+  exp -->|"/v1/systemone"| kev["llamacpp-kev :8080<br/>4B (node-three)"]
   llm -->|"traces"| lf["Langfuse"]
 ```
 
@@ -73,6 +94,18 @@ would become `3b-CPP`), which would break the LiteLLM mapping.
 
 Full pinned URLs are in `llamacpp/deployment.yaml`. All five are Q4_K_M GGUF
 builds; the exact quant and file are pinned per model.
+
+### Auxiliary servers (embedding + decision experiments)
+
+These run as their own single-model Deployments, not as router presets. Each
+initContainer downloads its one GGUF into its own PVC; the full pinned URLs are
+in the matching `*-deployment.yaml`.
+
+| Server | Node | Model | HF repo / commit | File | Size |
+|---|---|---|---|---|---|
+| `llamacpp-embed` | node-three | bge-m3 (Q8_0, 1024-dim, CLS) | `ggml-org/bge-m3-Q8_0-GGUF` @ `9eba04c…` | `bge-m3-q8_0.gguf` | 634 MB |
+| `llamacpp-laya` | node-three | Laya 421M (`modern-bert`, decisions) | `ggml-org/Laya-GGUF` @ `83d83a1…` | `Laya-Q8_0.gguf` | 449 MB |
+| `llamacpp-kev` | node-three | Kev-4B (`qwen35`, decisions) | `ggml-org/Kev-4B-GGUF` @ `f4624b6…` | `Kev-4B-Q4_K_M.gguf` | 3.03 GB |
 
 `qwen3.5` and `gemma3` can take images, but vision needs an `mmproj` file in a
 per-model subdirectory. The initial setup is text-only; the text weights and
@@ -101,15 +134,20 @@ All paths are under `infra/clusters/talos/apps/llamacpp/`:
 | `configmap.yaml` | `models.ini` router presets (IDs, paths, runtime flags) |
 | `deployment.yaml` | pinned Hugging Face downloader + router-mode `llama-server` |
 | `service.yaml` | ClusterIP `llamacpp:8080` |
+| `embed-pvc.yaml` / `embed-deployment.yaml` / `embed-service.yaml` | bge-m3 embedding server on node-three; Service `llamacpp-embed:8080` |
+| `laya-pvc.yaml` / `laya-deployment.yaml` / `laya-service.yaml` | Laya 421M decision server on node-three; Service `llamacpp-laya:8080` |
+| `kev-pvc.yaml` / `kev-deployment.yaml` / `kev-service.yaml` | Kev-4B decision server on node-three; Service `llamacpp-kev:8080` |
 | `kustomization.yaml` | resources |
 
 `apps/kustomization.yaml` lists `llamacpp` so Flux reconciles it after
-`infrastructure`. LiteLLM gets five `-cpp` aliases from
-`litellm/configmap.yaml`; bump `homelab/litellm-config-version` on the LiteLLM
-Deployment when that ConfigMap changes. Likewise, bump
+`infrastructure`. LiteLLM gets five `-cpp` aliases **plus `embedding-default`**
+from `litellm/configmap.yaml`; bump `homelab/litellm-config-version` on the
+LiteLLM Deployment when that ConfigMap changes (currently `"8"`). Likewise, bump
 `homelab/llamacpp-preset-version` when `models.ini` changes: the router reads
 the file at start and does not watch the mounted ConfigMap. `POST
-/models/reload` on the router also re-reads it.
+/models/reload` on the router also re-reads it. The three auxiliary Deployments
+need no version annotation — each model URL lives in its own pod template, so a
+change rolls the pod on its own.
 
 ## Use it
 
@@ -154,6 +192,68 @@ kubectl -n litellm run --rm curl -- -s \
   -d '{"model":"llama3.2-3b-cpp","messages":[{"role":"user","content":"hi"}],"max_tokens":64}'
 ```
 
+### Embeddings (`embedding-default`)
+
+Brass (and anything else that needs vectors) calls the OpenAI-compatible
+embeddings endpoint through LiteLLM. Direct server:
+
+```bash
+kubectl -n llamacpp run --rm curl -- -s \
+  http://llamacpp-embed:8080/v1/embeddings \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"bge-m3","input":["kubernetes cluster troubleshooting"]}' \
+  | jq '.data[0].embedding | length'      # expect 1024
+```
+
+Through LiteLLM (the alias Brass is configured with):
+
+```bash
+kubectl -n litellm run --rm curl -- -s \
+  http://litellm:4000/v1/embeddings \
+  -H 'Authorization: Bearer sk-litellm' \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"embedding-default","input":["kubernetes cluster troubleshooting"]}' \
+  | jq '.data[0].embedding | length'      # expect 1024
+```
+
+bge-m3 uses CLS pooling and needs no query/document prefixes. If quality looks
+degenerate (all similarities near 1), try `--pooling mean` and compare on known
+pairs before keeping it.
+
+### Decision models (`/v1/systemone`)
+
+Laya and Kev answer **typed questions** about a `state` in a single pass and
+return calibrated probabilities — they do **not** generate text and are not
+reachable through LiteLLM (it only proxies OpenAI-style paths). Call them
+directly on their Services:
+
+```bash
+kubectl -n llamacpp run --rm curl -- -s \
+  http://llamacpp-laya:8080/v1/systemone \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "state": "I was charged twice for order #4471 and want a refund.",
+    "questions": {
+      "intent": {"type": "choice", "instructions": "What does the customer want?",
+                 "criteria": {"refund": "wants money back", "track": "wants order status", "other": null}},
+      "urgent": {"type": "noul", "instructions": "Does this need a human within the hour?"}
+    }
+  }' | jq .answers
+```
+
+Swap `llamacpp-laya` for `llamacpp-kev` to compare the 421M encoder with the 4B
+model on the same request. Question types are `choice` (object of options),
+`score` (array of 2–10 levels) and `noul` (yes/no). Response shape:
+`answers.<id>.{choice|noul|score, probabilities, confidence}` and a `usage`
+block. A non-decision model returns `501`; a malformed request returns `400`.
+
+For ad-hoc use from a laptop, port-forward instead of running a pod:
+
+```bash
+kubectl -n llamacpp port-forward svc/llamacpp-laya 8080:8080
+# then curl http://localhost:8080/v1/systemone ...
+```
+
 ## Verify
 
 ```bash
@@ -164,22 +264,44 @@ kubectl -n llamacpp logs deploy/llamacpp -c llama-server
 # The router lists all five preset IDs.
 kubectl -n llamacpp run --rm curl -- -s http://llamacpp:8080/v1/models
 
-# LiteLLM lists the five -cpp models.
+# LiteLLM lists the five -cpp models plus embedding-default.
 kubectl -n litellm run --rm curl -- -s \
   http://litellm:4000/v1/models -H 'Authorization: Bearer sk-litellm'
+
+# Auxiliary servers: pods Ready, and the decision models advertise
+# output_modalities ["decisions"] on /v1/models even before first load.
+kubectl -n llamacpp get pods -l app=llamacpp-embed -o wide
+kubectl -n llamacpp get pods -l app=llamacpp-laya -o wide
+kubectl -n llamacpp get pods -l app=llamacpp-kev -o wide
+kubectl -n llamacpp run --rm curl -- -s http://llamacpp-laya:8080/v1/models | jq
 ```
 
 Then send one request per model. The first request for a model should show the
 router loading a child instance; the next request to that model is fast. Request
-a different model and check that the previous child is stopped.
+a different model and check that the previous child is stopped. Ask each
+decision server one `/v1/systemone` question (above) and confirm it returns
+`answers` rather than `501`.
 
 ## Caveats
 
-- It shares `node-three` with the Omarchy VM. The VM has 4 vCPUs but requests
-  2 CPU / 6 GiB with a 4-CPU limit; llama.cpp requests 1 CPU / 4 GiB with a
-  9 GiB limit. That fits within the node's ~5950m CPU / ~24 GiB, leaving ~455m
-  CPU headroom. CPU is shared when both are busy, but they are rarely used at
-  the same time.
+- Everything shares `node-three` (32 GiB RAM / 6 vCPU): the Omarchy VM, the chat
+  router, and the three auxiliary servers. Memory **limits** sum to roughly
+  27 GiB (router 9 + VM 6 + Kev 8 + Laya 2 + embed 2) against ~30.6 GiB
+  allocatable, and **requests** to roughly 16 GiB, so it fits — but CPU is the
+  real bottleneck: the VM, router and Kev (4-CPU limits each) all compete for 6
+  cores when busy. They are rarely all busy at once, and the embedder is a short
+  query per Brass turn. If experiments start contending badly, drop Kev to
+  `-t 2` / trim its limits. **Do not move these to `node-one`**: it is the
+  weakest node (4 cores / ~15.5 GiB) and already near its CPU-request ceiling
+  (~97%).
+- `node-two` (6 cores / ~23 GiB, ~40% CPU requests) is the spare capacity if
+  node-three ever gets tight — move a server there by changing its
+  `nodeSelector`.
+- Decision models (`/v1/systemone`) do not generate text; the chat models and
+  Open WebUI cannot use them. LiteLLM does not proxy that path — call the
+  Services directly. Laya evaluates the whole prompt in one `--ubatch-size`
+  batch (2048 here), so very long `state` payloads are truncated; Kev is causal
+  and pays per-token prefill like the chat models.
 - One llama.cpp model is resident at a time. Switching models pays a cold-start
   load; Open WebUI and LiteLLM are unaffected.
 - Retrying a failed answer in the **same** Open WebUI chat used to return

@@ -1,0 +1,17 @@
+# In-cluster decision endpoint (Kev-4B). Experiments reach it directly; LiteLLM
+# does not proxy the non-OpenAI /v1/systemone path.
+#   http://llamacpp-kev.llamacpp.svc.cluster.local:8080/v1/systemone
+apiVersion: v1
+kind: Service
+metadata:
+  name: llamacpp-kev
+  namespace: llamacpp
+  labels:
+    app: llamacpp-kev
+spec:
+  selector:
+    app: llamacpp-kev
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

@@ -1,0 +1,13 @@
+# Kev-4B Q4_K_M is ~2.83 GiB; 4Gi fits it plus the transient .part download.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: llamacpp-kev-models
+  namespace: llamacpp
+spec:
+  storageClassName: local-path
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 4Gi
