@@ -1,0 +1,73 @@
+# Brass Section — single-replica orchestrator (Phase 1).
+#
+# The image is built on demand by the brass repo's "Build image" workflow and
+# pinned here as sha-<commit>@sha256:<digest> (repo convention). Bump it when
+# that workflow prints a new digest.
+#
+# Secrets come from the out-of-band `brass-secrets` Secret, which supplies
+# DATABASE_URL (CNPG `brass` cluster, with pgvector). Routing indexes the agent
+# cards against LiteLLM `embedding-default` at startup; if that call fails the
+# app logs and degrades to Tier 0 without failing the pod.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: brass
+  namespace: brass
+  labels:
+    app: brass
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: brass
+  template:
+    metadata:
+      labels:
+        app: brass
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      initContainers:
+        # CNPG is a Cluster, not a HelmRelease, so wait for `-rw` before boot.
+        - name: wait-for-db
+          image: busybox:1.36
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - "until nc -z brass-rw.brass.svc.cluster.local 5432; do echo waiting for brass-rw; sleep 2; done"
+      containers:
+        - name: brass
+          image: ghcr.io/rykhalskyi/brass:sha-f41d9ee7c60972779a21fc9d75ad5f9ecde25baa@sha256:b7b649593f10a868fa2784e6b9a4db06ed9bd57d29574bbc47dbc67a590c7a61
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: brass-config
+            - secretRef:
+                name: brass-secrets
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi

@@ -1,0 +1,24 @@
+# Non-secret configuration for Brass Section. Secrets (DATABASE_URL and, once
+# tracing is enabled, LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY) come from the
+# out-of-band `brass-secrets` Secret (apps/secrets/brass-secrets.sops.yaml).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: brass-config
+  namespace: brass
+data:
+  # Model gateway + embeddings (in-cluster LiteLLM).
+  LITELLM_BASE_URL: "http://litellm.litellm.svc.cluster.local:4000/v1"
+  LITELLM_API_KEY: "sk-litellm"
+
+  # Routing Phase A (D-20/D-22): rules -> in-memory embedding nearest-card ->
+  # fallback. Disable with ROUTING_ENABLED=false to force Tier 0 only.
+  ROUTING_ENABLED: "true"
+  ROUTING_EMBEDDING_MODEL: "embedding-default"
+  ROUTING_EMBEDDING_DIM: "1024"
+  ROUTING_K: "3"
+  ROUTING_SIM_THRESHOLD: "0.35"
+
+  # Tracing stays off until the Langfuse key pair is added to brass-secrets;
+  # the app treats a missing/partial key set as disabled.
+  LANGFUSE_BASE_URL: "http://langfuse-web.langfuse.svc.cluster.local:3000"

@@ -1,0 +1,24 @@
+# LAN-only HTTPS for Brass, via the wildcard cert. Keep it off the Cloudflare
+# tunnel (Do not add this host to apps/cloudflared/configmap.yaml until the
+# auth decision D-13 is implemented).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: brass-lan
+  namespace: brass
+  annotations:
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: brass.lan.otakeessen.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: brass
+                port:
+                  number: 8000

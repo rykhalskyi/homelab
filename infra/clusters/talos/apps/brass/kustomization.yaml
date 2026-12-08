@@ -4,3 +4,9 @@ resources:
   - namespace.yaml
   - db-cluster.yaml
   - database.yaml
+  - configmap.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress-lan.yaml
+# `secret.example.yaml` is intentionally not listed: create `brass-secrets`
+# out of band (SOPS, see apps/secrets/) before Flux rolls the Deployment out.
