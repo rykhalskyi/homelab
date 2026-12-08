@@ -1,0 +1,14 @@
+# bge-m3 Q8_0 is ~605 MiB; 2Gi leaves room for the .part temp file during a
+# re-download (curl writes to $out.part then renames).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: llamacpp-embed-models
+  namespace: llamacpp
+spec:
+  storageClassName: local-path
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
