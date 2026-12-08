@@ -1,28 +1,22 @@
 name: talos/brass 1/1 Pin brass image
 
-# Keeps `infra/clusters/talos/apps/brass/deployment.yaml` pinned to the image
-# built by the brass repo's CI (ghcr.io/rykhalskyi/brass:sha-<commit>). It
-# resolves the digest from GHCR and opens a PR that rewrites the image
-# reference to `sha-<commit>@sha256:<digest>`.
+# Manually pins `infra/clusters/talos/apps/brass/deployment.yaml` to an image
+# built by the brass repo's "Build image" workflow
+# (ghcr.io/rykhalskyi/brass:sha-<commit>). It resolves the digest from GHCR and
+# opens a PR that rewrites the image reference to `sha-<commit>@sha256:<digest>`.
 #
-# The brass image is built manually (brass repo's "Build image" workflow), so
-# this is triggered by that build rather than by a schedule:
-#   - repository_dispatch -> event_type "brass-image" with client_payload.sha,
-#     sent by the brass repo's build-image.yml after a successful push
-#     (requires a HOMELAB_DISPATCH_TOKEN PAT secret there).
-#   - workflow_dispatch   -> manual run, optionally pinning a specific SHA.
+# Manual only: run it from Actions -> "talos/brass 1/1 Pin brass image" ->
+# "Run workflow" with the commit SHA printed by the brass build. There is no
+# automatic dispatch from the brass repo.
 #
-# Mirrors update-pullini-image-pin.yml. The GHCR package must be public (or this
-# workflow needs a pull credential).
+# The GHCR package must be public (or this workflow needs a pull credential).
 
 on:
-  repository_dispatch:
-    types: [brass-image]
   workflow_dispatch:
     inputs:
       sha:
-        description: 'Commit SHA of the sha-<sha> image tag to pin. Empty = latest brass main.'
-        required: false
+        description: 'Commit SHA to pin (sha-<sha> image tag, from the brass Build image output).'
+        required: true
         type: string
 
 permissions:
@@ -48,17 +42,11 @@ jobs:
       - name: Resolve image digest
         id: resolve
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IMAGE: ghcr.io/rykhalskyi/brass
-          APP_REPO: rykhalskyi/brass
           INPUT_SHA: ${{ github.event.inputs.sha }}
-          DISPATCH_SHA: ${{ github.event.client_payload.sha }}
         run: |
           set -euo pipefail
-          sha="${INPUT_SHA:-${DISPATCH_SHA:-}}"
-          if [ -z "$sha" ]; then
-            sha="$(gh api "repos/${APP_REPO}/commits/main" --jq .sha)"
-          fi
+          sha="${INPUT_SHA:?the sha input is required}"
           tag="sha-${sha}"
           digest="$(docker buildx imagetools inspect "${IMAGE}:${tag}" --format '{{.Manifest.Digest}}')"
           [ -n "$digest" ] || { echo "::error::could not resolve digest for ${IMAGE}:${tag}"; exit 1; }
@@ -108,9 +96,8 @@ jobs:
           labels: |
             dependencies
           body: |
-            Automated pin update after the brass image
-            `ghcr.io/rykhalskyi/brass:sha-${{ steps.resolve.outputs.sha }}` was
-            published.
+            Manual pin of the brass image
+            `ghcr.io/rykhalskyi/brass:sha-${{ steps.resolve.outputs.sha }}`.
 
             - image: `${{ steps.resolve.outputs.image }}`
 
