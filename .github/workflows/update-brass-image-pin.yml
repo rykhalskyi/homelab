@@ -6,8 +6,10 @@ name: talos/brass 1/1 Pin brass image
 # opens a PR that rewrites the image reference to `sha-<commit>@sha256:<digest>`.
 #
 # Manual only: run it from Actions -> "talos/brass 1/1 Pin brass image" ->
-# "Run workflow" with the commit SHA printed by the brass build. There is no
-# automatic dispatch from the brass repo.
+# "Run workflow". Leave `sha` empty to pin the newest built image: it reads the
+# commit from the image's `org.opencontainers.image.revision` label, so no
+# access to the (private) brass repo is needed. Pass `sha` to pin a specific
+# build. There is no automatic dispatch from the brass repo.
 #
 # The GHCR package must be public (or this workflow needs a pull credential).
 
@@ -15,8 +17,8 @@ on:
   workflow_dispatch:
     inputs:
       sha:
-        description: 'Commit SHA to pin (sha-<sha> image tag, from the brass Build image output).'
-        required: true
+        description: 'Commit SHA to pin (sha-<sha> image tag). Empty = newest built image (its embedded revision).'
+        required: false
         type: string
 
 permissions:
@@ -46,7 +48,21 @@ jobs:
           INPUT_SHA: ${{ github.event.inputs.sha }}
         run: |
           set -euo pipefail
-          sha="${INPUT_SHA:?the sha input is required}"
+          sha="${INPUT_SHA:-}"
+          if [ -z "$sha" ]; then
+            # No sha passed: pin the newest image. Its config label records the
+            # commit, so we can derive the sha-<commit> tag without reading the
+            # private brass repo. The label is set by brass's Dockerfile
+            # (org.opencontainers.image.revision).
+            labels="$(docker buildx imagetools inspect "${IMAGE}:latest" --format '{{json .Image.Config.Labels}}')" \
+              || { echo "::error::could not read ${IMAGE}:latest"; exit 1; }
+            sha="$(printf '%s' "$labels" | jq -r '."org.opencontainers.image.revision" // empty')"
+            [ -n "$sha" ] || {
+              echo "::error::${IMAGE}:latest has no org.opencontainers.image.revision label; pass the sha input explicitly."
+              exit 1
+            }
+            echo "Resolved newest image revision: ${sha}"
+          fi
           tag="sha-${sha}"
           digest="$(docker buildx imagetools inspect "${IMAGE}:${tag}" --format '{{.Manifest.Digest}}')"
           [ -n "$digest" ] || { echo "::error::could not resolve digest for ${IMAGE}:${tag}"; exit 1; }
