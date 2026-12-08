@@ -1,0 +1,118 @@
+name: talos/brass 1/1 Pin brass image
+
+# Keeps `infra/clusters/talos/apps/brass/deployment.yaml` pinned to the image
+# built by the brass repo's CI (ghcr.io/rykhalskyi/brass:sha-<commit>). It
+# resolves the digest from GHCR and opens a PR that rewrites the image
+# reference to `sha-<commit>@sha256:<digest>`.
+#
+# The brass image is built manually (brass repo's "Build image" workflow), so
+# this is triggered by that build rather than by a schedule:
+#   - repository_dispatch -> event_type "brass-image" with client_payload.sha,
+#     sent by the brass repo's build-image.yml after a successful push
+#     (requires a HOMELAB_DISPATCH_TOKEN PAT secret there).
+#   - workflow_dispatch   -> manual run, optionally pinning a specific SHA.
+#
+# Mirrors update-pullini-image-pin.yml. The GHCR package must be public (or this
+# workflow needs a pull credential).
+
+on:
+  repository_dispatch:
+    types: [brass-image]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'Commit SHA of the sha-<sha> image tag to pin. Empty = latest brass main.'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-brass-image-pin
+  cancel-in-progress: false
+
+jobs:
+  pin:
+    name: Refresh deployment image
+    runs-on: ubuntu-latest
+    if: github.repository == 'rykhalskyi/homelab'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Resolve image digest
+        id: resolve
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ghcr.io/rykhalskyi/brass
+          APP_REPO: rykhalskyi/brass
+          INPUT_SHA: ${{ github.event.inputs.sha }}
+          DISPATCH_SHA: ${{ github.event.client_payload.sha }}
+        run: |
+          set -euo pipefail
+          sha="${INPUT_SHA:-${DISPATCH_SHA:-}}"
+          if [ -z "$sha" ]; then
+            sha="$(gh api "repos/${APP_REPO}/commits/main" --jq .sha)"
+          fi
+          tag="sha-${sha}"
+          digest="$(docker buildx imagetools inspect "${IMAGE}:${tag}" --format '{{.Manifest.Digest}}')"
+          [ -n "$digest" ] || { echo "::error::could not resolve digest for ${IMAGE}:${tag}"; exit 1; }
+
+          image="${IMAGE}:${tag}@${digest}"
+          file=infra/clusters/talos/apps/brass/deployment.yaml
+          current="$(grep -oE 'rykhalskyi/brass:[^[:space:]]+' "$file" | head -n1 || true)"
+
+          {
+            echo "sha=${sha}"
+            echo "short=${sha:0:7}"
+            echo "image=${image}"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Resolved: ${image}"
+          echo "Pinned:   ${current:-none}"
+          if [ "$image" = "$current" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Already pinned to this digest - nothing to do."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Update deployment.yaml
+        if: steps.resolve.outputs.changed == 'true'
+        env:
+          IMAGE: ${{ steps.resolve.outputs.image }}
+        run: |
+          set -euo pipefail
+          file=infra/clusters/talos/apps/brass/deployment.yaml
+          sed -i -E "s|^(\s*image: ).*rykhalskyi/brass.*$|\1${IMAGE}|" "$file"
+
+      - name: Show diff
+        if: steps.resolve.outputs.changed == 'true'
+        run: git --no-pager diff
+
+      - name: Open pull request
+        if: steps.resolve.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: bot/brass-image-${{ steps.resolve.outputs.short }}
+          base: main
+          delete-branch: true
+          title: "Pin brass image to sha-${{ steps.resolve.outputs.short }}"
+          commit-message: "Pin brass image to sha-${{ steps.resolve.outputs.short }}"
+          labels: |
+            dependencies
+          body: |
+            Automated pin update after the brass image
+            `ghcr.io/rykhalskyi/brass:sha-${{ steps.resolve.outputs.sha }}` was
+            published.
+
+            - image: `${{ steps.resolve.outputs.image }}`
+
+            Merge; Flux on the `talos` cluster reconciles the new image within its
+            `apps` interval.
