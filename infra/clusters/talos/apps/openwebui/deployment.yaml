@@ -54,11 +54,23 @@ spec:
               value: '{"capabilities": {"builtin_tools": false}}'
             - name: ENABLE_OLLAMA_API
               value: "false"
-            - name: OPENAI_API_BASE_URL
-              value: http://litellm.litellm.svc.cluster.local:4000/v1
-            # LiteLLM's fixed master key (a LAN-only dummy, not a secret).
-            - name: OPENAI_API_KEY
-              value: sk-litellm
+            # Two OpenAI-compatible connections: LiteLLM directly, and Brass (the
+            # orchestrator) alongside it. Lists are semicolon-separated and
+            # index-aligned with OPENAI_API_KEYS.
+            - name: OPENAI_API_BASE_URLS
+              value: http://litellm.litellm.svc.cluster.local:4000/v1;http://brass.brass.svc.cluster.local:8000/v1
+            # LiteLLM's fixed master key (a LAN-only dummy) used for both; Brass
+            # does not validate the key yet (the shared bearer lands with D-13).
+            - name: OPENAI_API_KEYS
+              value: sk-litellm;sk-litellm
+            # Forward the signed-in user's identity (X-OpenWebUI-User-*) and the
+            # chat id to OpenAI connections so Brass/Langfuse can attribute and
+            # group traces. Rename the chat-id header to the one Brass already
+            # reads (app/api/chat.py: conversation_id from X-Conversation-Id).
+            - name: ENABLE_FORWARD_USER_INFO_HEADERS
+              value: "true"
+            - name: FORWARD_SESSION_INFO_HEADER_CHAT_ID
+              value: X-Conversation-Id
             # Keep prompts small for CPU inference. These features inject
             # instructions/tool schemas into every request and/or trigger extra
             # background generations (title, tags, follow-ups), which queue
