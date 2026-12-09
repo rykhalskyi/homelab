@@ -63,6 +63,11 @@ spec:
             # does not validate the key yet (the shared bearer lands with D-13).
             - name: OPENAI_API_KEYS
               value: sk-litellm;sk-litellm
+            # Keep the selector to the single Brass gateway model (index 1); the
+            # agent-backed units stay reachable by direct API callers. Selecting
+            # `brass` runs the router (automatic workflow/agent selection).
+            - name: OPENAI_API_CONFIGS
+              value: '{"1": {"model_ids": ["brass"]}}'
             # Forward the signed-in user's identity (X-OpenWebUI-User-*) and the
             # chat id to OpenAI connections so Brass/Langfuse can attribute and
             # group traces. Rename the chat-id header to the one Brass already
