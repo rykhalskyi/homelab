@@ -52,6 +52,11 @@ spec:
                 name: brass-config
             - secretRef:
                 name: brass-secrets
+            # Optional: Langfuse keys (LANGFUSE_PUBLIC_KEY/SECRET_KEY). Absent ->
+            # tracing stays disabled; see apps/secrets/brass-langfuse.sops.yaml.
+            - secretRef:
+                name: brass-langfuse
+                optional: true
           readinessProbe:
             httpGet:
               path: /health
