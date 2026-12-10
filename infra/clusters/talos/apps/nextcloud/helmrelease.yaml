@@ -127,7 +127,7 @@ spec:
     image:
       registry: ghcr.io
       repository: rykhalskyi/homelab-nextcloud
-      tag: "sha-29a01a965cdd7c713da4382fc67b7c48d1f3430b@sha256:7db4305a37a1b90b04a34ae72ed6b5cd1c1e6c98c5bd3c6249b9575bb24242d6"
+      tag: "sha-6ed7e04d965eba5c9c9331063c46cf5b28bc1499@sha256:0ce678a85c3ef6bcfbfc1fdf5493864af29159df11a47607c47142e330c2fbcf"
     replicaCount: 1
     nextcloud:
       # Canonical public hostname (k8s is inactive; talos is now the only
