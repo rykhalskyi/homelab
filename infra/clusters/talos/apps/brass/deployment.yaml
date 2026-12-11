@@ -57,6 +57,11 @@ spec:
             - secretRef:
                 name: brass-langfuse
                 optional: true
+            # Optional: MCP tokens (RAGATOOL_MCP_TOKEN/PULLINI_MCP_TOKEN) from the
+            # out-of-band brass-mcp Secret; see apps/secrets/brass-mcp.sops.yaml.
+            - secretRef:
+                name: brass-mcp
+                optional: true
           readinessProbe:
             httpGet:
               path: /health
