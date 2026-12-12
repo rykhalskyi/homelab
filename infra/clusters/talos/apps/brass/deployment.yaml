@@ -42,7 +42,7 @@ spec:
             - "until nc -z brass-rw.brass.svc.cluster.local 5432; do echo waiting for brass-rw; sleep 2; done"
       containers:
         - name: brass
-          image: ghcr.io/rykhalskyi/brass:sha-61da80202da02f6ae7a242dbe0fb6b50b663921f@sha256:a6f4c6d2d0efb35f9325253cad02be4a86064dbdbbfc400cf71373424acfc072
+          image: ghcr.io/rykhalskyi/brass:sha-55a2307a452f1909f84cd0440e0834e7ad3d7333@sha256:840ce98b66e628231f142372347525206ddb480a7554c653c083ecc05bb6a571
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
