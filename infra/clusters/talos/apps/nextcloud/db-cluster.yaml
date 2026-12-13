@@ -42,7 +42,15 @@ spec:
         name: nextcloud-db
   backup:
     barmanObjectStore:
-      destinationPath: s3://cnpg-backups/nextcloud
+      # Fresh archive prefix. The previous `s3://cnpg-backups/nextcloud`
+      # destination still holds barman objects from an earlier cluster
+      # incarnation, so CNPG's `barman-cloud-check-wal-archive` refused to
+      # append to it ("Expected empty archive"). That stalled WAL archiving
+      # and piled ~167 GB of unarchived WAL onto node-one's local-path volume,
+      # tripping kubelet DiskPressure. A clean prefix lets continuous archiving
+      # start fresh; PITR is valid from the next base backup. The old prefix
+      # can be removed from MinIO once this is verified.
+      destinationPath: s3://cnpg-backups/nextcloud-v2
       endpointURL: http://192.168.2.112:9000
       s3Credentials:
         accessKeyId:
