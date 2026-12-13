@@ -121,7 +121,7 @@ installer image explicitly. These nodes have **no system extensions**, so they
 use the empty Image Factory schematic:
 
 ```bash
-IMG=factory.talos.dev/metal-installer/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba:v1.14.5
+IMG=factory.talos.dev/metal-installer/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba:v1.14.8
 talosctl upgrade -n <node-ip> --image "$IMG" --drain=false --wait
 ```
 

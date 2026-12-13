@@ -1056,3 +1056,14 @@ now uses `method: plugin`. Also added the missing `langfuse/*` (and
 operator to **1.31.0** (chart 0.30.0), and ran a successful restore drill on
 Nextcloud (194 tables, `oc_appconfig` rows intact). See
 [[CloudNativePG on Talos (PostgreSQL + MinIO backups)]].
+## [2026-12-13] change | upgrade Talos to v1.14.8
+
+Rolling OS patch upgrade v1.14.5 → v1.14.8 across the three control planes
+(order node-three → node-one → node-two) with `talosctl upgrade --drain=false
+--wait` (the singleton CNPG `minAvailable: 1` PDBs block the default drain).
+Took a pre-upgrade etcd snapshot first; verified etcd quorum, node versions,
+all 8 CNPG clusters, Cilium, and Flux between nodes. Kubernetes stays at
+1.37.1 (OS-only upgrade; etcd now v3.7.4). Persisted the installer pin to
+v1.14.8 via `talosctl patch mc` (UnattendedInstallConfig), updated the
+committed `nodes/node-three/patch.yaml`, and bumped the v1.14.8 example tags in
+[[Adding a Talos node]] and [[Talos common commands]].
