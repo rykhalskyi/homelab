@@ -3,6 +3,10 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - storage.yaml
+  # Barman Cloud Plugin ObjectStore (destination + credentials). Referenced by
+  # db-cluster.yaml via `spec.plugins`; the CRD comes from the infrastructure
+  # layer (apps `dependsOn` infrastructure).
+  - objectstore.yaml
   - db-cluster.yaml
   - scheduled-backup.yaml
   - restic-backup.yaml

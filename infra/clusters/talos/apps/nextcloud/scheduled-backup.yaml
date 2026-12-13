@@ -1,7 +1,6 @@
-# Daily physical base backup of the Nextcloud CNPG Cluster to MinIO, plus the
-# continuous WAL archiving the operator runs once the backup stanza exists.
-# Mirrors apps/cnpg/scheduled-backup.yaml; six-field cron (seconds first):
-# 03:00:00 every day. Retention (30d) is set on the Cluster.
+# Daily physical base backup of the Nextcloud CNPG Cluster to MinIO via the
+# Barman Cloud Plugin. Six-field cron (seconds first): 03:00:00 every day.
+# Retention (30d) is set on the ObjectStore (`objectstore.yaml`).
 apiVersion: postgresql.cnpg.io/v1
 kind: ScheduledBackup
 metadata:
@@ -10,5 +9,8 @@ metadata:
 spec:
   schedule: "0 0 3 * * *"
   backupOwnerReference: self
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
   cluster:
     name: nextcloud

@@ -1,0 +1,32 @@
+# Barman Cloud Plugin ObjectStore for the Nextcloud CNPG Cluster.
+#
+# Uses the same bucket/prefix/credentials as the former in-tree
+# `barmanObjectStore`:
+#   destinationPath  s3://cnpg-backups/nextcloud-v2
+# The barman "server name" is NOT set here; it is the `serverName` plugin
+# parameter on the Cluster (`db-cluster.yaml`), kept as `nextcloud` so the
+# plugin appends to the existing catalog at
+# `s3://cnpg-backups/nextcloud-v2/nextcloud/` and PITR stays continuous.
+#
+# Retention moves here from the old `spec.backup.retentionPolicy`.
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: nextcloud
+  namespace: nextcloud
+spec:
+  retentionPolicy: "30d"
+  configuration:
+    destinationPath: s3://cnpg-backups/nextcloud-v2
+    endpointURL: http://192.168.2.112:9000
+    s3Credentials:
+      accessKeyId:
+        name: cnpg-minio
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: cnpg-minio
+        key: ACCESS_SECRET_KEY
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
