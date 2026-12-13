@@ -5,5 +5,6 @@ kind: Kustomization
 # first. The `databases` namespace and the `cnpg-minio` Secret are created by
 # the infrastructure layer / out of band.
 resources:
+  - objectstore.yaml
   - cluster.yaml
   - scheduled-backup.yaml

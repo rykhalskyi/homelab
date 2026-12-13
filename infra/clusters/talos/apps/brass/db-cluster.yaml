@@ -8,10 +8,11 @@
 # - Operand image pinned by digest (repo convention).
 # - pgvector is mounted as an Image Volume Extension (PG 18 + K8s ImageVolume);
 #   the `Database` resource activates `CREATE EXTENSION vector` in `brass`.
-# - Backups are intentionally omitted for now: to enable them, copy the
-#   `barmanObjectStore` block from apps/pullini/db-cluster.yaml, add the
-#   `brass/*` prefix to the MinIO cnpg policy, and create a namespaced
-#   `cnpg-minio` Secret in `brass`.
+# - Backups are intentionally omitted for now: to enable them, add an
+#   `ObjectStore` + `spec.plugins` (Barman Cloud Plugin) as in
+#   apps/pullini/db-cluster.yaml + objectstore.yaml, add the `brass/*` prefix to
+#   the MinIO cnpg policy, and create a namespaced `cnpg-minio` Secret in
+#   `brass`.
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:

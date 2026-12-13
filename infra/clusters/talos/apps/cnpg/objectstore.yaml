@@ -1,0 +1,26 @@
+# Barman Cloud Plugin ObjectStore for the shared `postgres` CNPG Cluster
+# (`databases` namespace). Same bucket/prefix/credentials as the former in-tree
+# barmanObjectStore. The barman "server name" is the `serverName` plugin
+# parameter on the Cluster (`postgres`), so the existing catalog under
+# `s3://cnpg-backups/talos/postgres/` is reused.
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: postgres
+  namespace: databases
+spec:
+  retentionPolicy: "30d"
+  configuration:
+    destinationPath: s3://cnpg-backups/talos
+    endpointURL: http://192.168.2.112:9000
+    s3Credentials:
+      accessKeyId:
+        name: cnpg-minio
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: cnpg-minio
+        key: ACCESS_SECRET_KEY
+    wal:
+      compression: gzip
+    data:
+      compression: gzip

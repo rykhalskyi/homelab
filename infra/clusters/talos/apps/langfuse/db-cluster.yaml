@@ -36,19 +36,12 @@ spec:
       owner: langfuse
       secret:
         name: langfuse-secrets
-  backup:
-    barmanObjectStore:
-      destinationPath: s3://cnpg-backups/langfuse
-      endpointURL: http://192.168.2.112:9000
-      s3Credentials:
-        accessKeyId:
-          name: cnpg-minio
-          key: ACCESS_KEY_ID
-        secretAccessKey:
-          name: cnpg-minio
-          key: ACCESS_SECRET_KEY
-      wal:
-        compression: gzip
-      data:
-        compression: gzip
-    retentionPolicy: "30d"
+  # Backups via the Barman Cloud Plugin (ObjectStore `langfuse`, see
+  # objectstore.yaml). `serverName` = cluster name so the plugin reuses the
+  # existing catalog under `s3://cnpg-backups/langfuse/langfuse/`.
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: langfuse
+        serverName: langfuse

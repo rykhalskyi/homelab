@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - pvc.yaml
+  - objectstore.yaml
   - db-cluster.yaml
   - scheduled-backup.yaml
   - deployment.yaml

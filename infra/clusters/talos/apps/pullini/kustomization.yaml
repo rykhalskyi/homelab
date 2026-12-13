@@ -4,6 +4,7 @@ resources:
   - namespace.yaml
   - pvc.yaml
   - configmap.yaml
+  - objectstore.yaml
   - db-cluster.yaml
   - scheduled-backup.yaml
   - deployment.yaml
