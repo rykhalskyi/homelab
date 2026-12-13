@@ -43,7 +43,7 @@ spec:
             - "until nc -z pullini-rw.pullini.svc.cluster.local 5432; do echo waiting for pullini-rw; sleep 2; done"
       containers:
         - name: web
-          image: ghcr.io/rykhalskyi/pullini:sha-e19a9a05b70136d8ae34105a3bfb2fce6ca631b6@sha256:e847552eaf1034646503479ef72cc131720867c001958b933f458d210d6ee118
+          image: ghcr.io/rykhalskyi/pullini:sha-93ce7146a9024e4eea50b68cd60c797f0e686e04@sha256:1513d1943e5fa4e6db2d3226c2974edcd21d23d8744c4f8bd2950923e4841923
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -86,7 +86,7 @@ spec:
         # `args` (not `command`) keeps the image ENTRYPOINT, which with
         # PULLINI_SKIP_BOOTSTRAP=true skips migrations and execs the scheduler.
         - name: scheduler
-          image: ghcr.io/rykhalskyi/pullini:sha-e19a9a05b70136d8ae34105a3bfb2fce6ca631b6@sha256:e847552eaf1034646503479ef72cc131720867c001958b933f458d210d6ee118
+          image: ghcr.io/rykhalskyi/pullini:sha-93ce7146a9024e4eea50b68cd60c797f0e686e04@sha256:1513d1943e5fa4e6db2d3226c2974edcd21d23d8744c4f8bd2950923e4841923
           imagePullPolicy: IfNotPresent
           args: ["/app/docker/scheduler.sh"]
           env:
