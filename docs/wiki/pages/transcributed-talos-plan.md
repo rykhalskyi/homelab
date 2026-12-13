@@ -147,7 +147,7 @@ node-name mismatch after a restart.
   - 1 instance, PostgreSQL 18.4 operand pinned by digest, 10Gi `local-path`;
   - `bootstrap.initdb` with database/owner `transcributed` and secret
     `transcributed-secrets`;
-  - `barmanObjectStore` to `s3://cnpg-backups/transcributed` on
+  - Barman Cloud Plugin `ObjectStore` to `s3://cnpg-backups/transcributed` on
     `http://192.168.2.112:9000`, credentials from `cnpg-minio`;
   - `retentionPolicy: "30d"`.
 - `infra/clusters/talos/apps/transcributed/scheduled-backup.yaml` — daily

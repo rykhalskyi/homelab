@@ -1040,6 +1040,22 @@ published port). Added [[Cloudflare Tunnel → multiple services (planned)]] and
 Nextcloud-AIO-behind-a-tunnel as TODO pages. Created `AGENTS.md` schema,
 `index.md`, and `log.md`.
 
+## [2026-12-13] change | migrate CNPG backups to the Barman Cloud Plugin
+
+Replaced the deprecated in-tree `spec.backup.barmanObjectStore` with the
+**Barman Cloud Plugin** (CNPG-I) across all six backed-up clusters
+(`nextcloud`, `langfuse`, `transcributed`, `forgejo`, `pullini`,
+`databases/postgres`). Vendored plugin **v0.16.0** (digest-pinned) under
+`infrastructure/barman-cloud-plugin/` (installs the `objectstores.barmancloud.cnpg.io`
+CRD + a cert-manager self-signed Issuer). Each namespace got an `ObjectStore`;
+the `Cluster` references it via `spec.plugins` with `isWALArchiver: true` and a
+`serverName` equal to the cluster name, preserving the existing barman catalog
+(paths + `firstRecoverabilityPoint`) so PITR stayed continuous. `ScheduledBackup`
+now uses `method: plugin`. Also added the missing `langfuse/*` (and
+`nextcloud-v2/*`) prefixes to the MinIO `cnpg-rw` policy, bumped the CNPG
+operator to **1.31.0** (chart 0.30.0), and ran a successful restore drill on
+Nextcloud (194 tables, `oc_appconfig` rows intact). See
+[[CloudNativePG on Talos (PostgreSQL + MinIO backups)]].
 ## [2026-12-13] change | upgrade Talos to v1.14.8
 
 Rolling OS patch upgrade v1.14.5 → v1.14.8 across the three control planes
