@@ -3,8 +3,7 @@
 #
 # - `databases` namespace; PVC on the local-path StorageClass.
 # - Operand image pinned by digest (repo convention). The `system` variant
-#   carries the barman-cloud binaries used by the in-tree barmanObjectStore
-#   backend.
+#   carries the barman-cloud binaries.
 # - Backups: s3://cnpg-backups/talos on the LAN MinIO. Credentials come from
 #   the out-of-band `cnpg-minio` Secret (ACCESS_KEY_ID / ACCESS_SECRET_KEY).
 apiVersion: postgresql.cnpg.io/v1
@@ -24,19 +23,12 @@ spec:
       memory: 256Mi
     limits:
       memory: 1Gi
-  backup:
-    barmanObjectStore:
-      destinationPath: s3://cnpg-backups/talos
-      endpointURL: http://192.168.2.112:9000
-      s3Credentials:
-        accessKeyId:
-          name: cnpg-minio
-          key: ACCESS_KEY_ID
-        secretAccessKey:
-          name: cnpg-minio
-          key: ACCESS_SECRET_KEY
-      wal:
-        compression: gzip
-      data:
-        compression: gzip
-    retentionPolicy: "30d"
+  # Backups via the Barman Cloud Plugin (ObjectStore `postgres`, see
+  # objectstore.yaml). `serverName` = cluster name so the plugin reuses the
+  # existing catalog under `s3://cnpg-backups/talos/postgres/`.
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: postgres
+        serverName: postgres

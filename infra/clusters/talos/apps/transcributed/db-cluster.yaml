@@ -36,19 +36,12 @@ spec:
       owner: transcributed
       secret:
         name: transcributed-secrets
-  backup:
-    barmanObjectStore:
-      destinationPath: s3://cnpg-backups/transcributed
-      endpointURL: http://192.168.2.112:9000
-      s3Credentials:
-        accessKeyId:
-          name: cnpg-minio
-          key: ACCESS_KEY_ID
-        secretAccessKey:
-          name: cnpg-minio
-          key: ACCESS_SECRET_KEY
-      wal:
-        compression: gzip
-      data:
-        compression: gzip
-    retentionPolicy: "30d"
+  # Backups via the Barman Cloud Plugin (ObjectStore `transcributed`, see
+  # objectstore.yaml). `serverName` = cluster name so the plugin reuses the
+  # existing catalog under `s3://cnpg-backups/transcributed/transcributed/`.
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: transcributed
+        serverName: transcributed

@@ -8,9 +8,10 @@
 #
 # - `n8n` namespace; PVC on the local-path StorageClass.
 # - Operand image pinned by digest (repo convention).
-# - Backups are intentionally omitted here. To add them, copy the
-#   `barmanObjectStore` block from apps/pullini/db-cluster.yaml and create a
-#   namespaced `cnpg-minio` Secret in `n8n` (s3://cnpg-backups/n8n).
+# - Backups are intentionally omitted here. To add them, add an `ObjectStore` +
+#   `spec.plugins` (Barman Cloud Plugin) as in apps/pullini/db-cluster.yaml +
+#   objectstore.yaml, and create a namespaced `cnpg-minio` Secret in `n8n`
+#   (s3://cnpg-backups/n8n).
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:

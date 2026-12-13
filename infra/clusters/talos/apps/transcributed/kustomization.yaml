@@ -4,6 +4,7 @@ kind: Kustomization
 # published OCI chart.
 resources:
   - namespace.yaml
+  - objectstore.yaml
   - db-cluster.yaml
   - scheduled-backup.yaml
   - helmrelease.yaml
