@@ -1,9 +1,9 @@
 # CloudNativePG operator. Owns the postgresql.cnpg.io CRDs (Cluster,
 # ScheduledBackup, Backup, ...) and reconciles the `postgres` Cluster below.
 #
-# Chart pinned exactly (0.29.1 == operator 1.30.1, default operand PostgreSQL
-# 18.4). The operator watches all namespaces by default, so the database
-# workload lives in `databases` while the controller runs in `cnpg-system`.
+# Chart pinned exactly (0.30.0 == operator 1.31.0, default operand PostgreSQL
+# 18.x). 1.31 is the last operator line with the in-tree barmanObjectStore; all
+# clusters already use the Barman Cloud Plugin, so a future >=1.32 bump is safe.
 #
 # CRDs are managed through the chart; Flux's install/upgrade.crds make sure
 # they are created (and upgraded) with the release.
@@ -17,7 +17,7 @@ spec:
   chart:
     spec:
       chart: cloudnative-pg
-      version: "0.29.1"
+      version: "0.30.0"
       sourceRef:
         kind: HelmRepository
         name: cloudnative-pg
