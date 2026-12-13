@@ -30,7 +30,7 @@ spec:
       # this to a non-root user.
       containers:
         - name: frontend
-          image: ghcr.io/rykhalskyi/ragatool-frontend:sha-cf9d28324b3d40bb517aa4d0a35f43c85264a47c@sha256:74253d6477b64072689d6afd55aa6a4c5471496f39e3341e7808e02197a817d5
+          image: ghcr.io/rykhalskyi/ragatool-frontend:sha-d565aaddc7b5e1d38400871535600146a2426fca@sha256:a404d2ced55f1917c7d142da85590c172b9e544dfcd3c138cd846cc70e08845e
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
