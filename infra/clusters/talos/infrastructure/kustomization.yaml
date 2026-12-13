@@ -29,6 +29,10 @@ resources:
   - cert-manager
   - monitoring
   - cnpg
+  # Barman Cloud Plugin (CNPG-I) for object-store backups; replaces the
+  # deprecated in-tree `.spec.backup.barmanObjectStore`. Applies the
+  # `objectstores.barmancloud.cnpg.io` CRD used by the `apps` layer.
+  - barman-cloud-plugin
   - metrics-server
   - keda
   # VM stack: KubeVirt (virt-handler/launcher) + CDI (DataVolume imports).

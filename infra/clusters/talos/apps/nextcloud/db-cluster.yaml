@@ -12,11 +12,12 @@
 # pinned by digest, single instance on the `local-path` StorageClass.
 #
 # Backups: continuous WAL archiving + a daily base backup (ScheduledBackup
-# `nextcloud-daily`) to the same LAN MinIO as the shared cluster, under a
-# separate prefix. Because secrets are namespaced, the S3 credentials live in
-# the out-of-band `cnpg-minio` Secret in *this* namespace (the `databases` one
-# is not visible here). The backup is a physical base+WAL of the whole
-# PostgreSQL instance, so it covers every table in the `nextcloud` database.
+# `nextcloud-daily`) via the Barman Cloud Plugin to the LAN MinIO under
+# `s3://cnpg-backups/nextcloud-v2`. The ObjectStore resource (`objectstore.yaml`)
+# holds the destination + credentials; this Cluster references it via
+# `spec.plugins` and pins `serverName: nextcloud` for archive continuity. S3
+# credentials come from the namespaced `cnpg-minio` Secret (secrets are
+# namespaced, so the `databases` copy is not visible here).
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
@@ -40,27 +41,14 @@ spec:
       owner: nextcloud
       secret:
         name: nextcloud-db
-  backup:
-    barmanObjectStore:
-      # Fresh archive prefix. The previous `s3://cnpg-backups/nextcloud`
-      # destination still holds barman objects from an earlier cluster
-      # incarnation, so CNPG's `barman-cloud-check-wal-archive` refused to
-      # append to it ("Expected empty archive"). That stalled WAL archiving
-      # and piled ~167 GB of unarchived WAL onto node-one's local-path volume,
-      # tripping kubelet DiskPressure. A clean prefix lets continuous archiving
-      # start fresh; PITR is valid from the next base backup. The old prefix
-      # can be removed from MinIO once this is verified.
-      destinationPath: s3://cnpg-backups/nextcloud-v2
-      endpointURL: http://192.168.2.112:9000
-      s3Credentials:
-        accessKeyId:
-          name: cnpg-minio
-          key: ACCESS_KEY_ID
-        secretAccessKey:
-          name: cnpg-minio
-          key: ACCESS_SECRET_KEY
-      wal:
-        compression: gzip
-      data:
-        compression: gzip
-    retentionPolicy: "30d"
+  # Backups via the Barman Cloud Plugin (ObjectStore `nextcloud`, see
+  # objectstore.yaml). `serverName` is pinned to the cluster name so the plugin
+  # keeps writing the existing archive at
+  # `s3://cnpg-backups/nextcloud-v2/nextcloud/` (the old in-tree config used the
+  # cluster name as the barman server name), keeping PITR continuous.
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: nextcloud
+        serverName: nextcloud
