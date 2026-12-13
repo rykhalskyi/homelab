@@ -247,9 +247,9 @@ $NC config:app:set eurooffice DocumentServerUrl --value="https://office.otakeess
   the subnet `192.168.2.0/24`) with the same Read/Write + Squash + sys security
   settings as the node-one entry. Register the share in Nextcloud as a *Local*
   external storage pointing at `/nas`.
-- **Backups.** The `nextcloud` CNPG `Cluster` has `barmanObjectStore` +
-  `ScheduledBackup nextcloud-daily` (03:00, 30d retention) writing to
-  `s3://cnpg-backups/nextcloud` on the LAN MinIO — a physical base+WAL backup of
+- **Backups.** The `nextcloud` CNPG `Cluster` uses the Barman Cloud Plugin
+  (`ObjectStore`) + `ScheduledBackup nextcloud-daily` (03:00, 30d retention)
+  writing to `s3://cnpg-backups/nextcloud-v2` on the LAN MinIO — a physical base+WAL backup of
   the whole instance, covering every Nextcloud table. Same pattern as
   [[CloudNativePG on Talos (PostgreSQL + MinIO backups)]]; remember the extra
   namespaced `cnpg-minio` Secret and the widened MinIO policy.

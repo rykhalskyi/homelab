@@ -46,7 +46,7 @@ first start and generates its own `SECRET_KEY`, which persists on `/data`.
 | Secret | Keys | Used by |
 |--------|------|---------|
 | `forgejo-db` | `username`, `password` | CNPG `bootstrap.initdb.secret` + `FORGEJO__database__PASSWD` |
-| `cnpg-minio` | `ACCESS_KEY_ID`, `ACCESS_SECRET_KEY` | CNPG `barmanObjectStore` (DB backups) |
+| `cnpg-minio` | `ACCESS_KEY_ID`, `ACCESS_SECRET_KEY` | CNPG Barman Cloud Plugin `ObjectStore` (DB backups) |
 | `forgejo-backup` | `RESTIC_PASSWORD`, `ACCESS_KEY_ID`, `ACCESS_SECRET_KEY` | `forgejo-restic` (file backups) |
 | `forgejo-admin` | `username`, `password`, `email` | first admin creation (`create-admin.sh`) |
 

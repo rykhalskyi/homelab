@@ -43,18 +43,21 @@ MinIO 192.168.2.112:9000   s3://cnpg-backups/talos/           (LAN, not in clust
 | `infra/clusters/talos/infrastructure/cnpg/helmrelease.yaml` | operator `HelmRelease`, chart pinned |
 | `infra/clusters/talos/infrastructure/cnpg/kustomization.yaml` | operator layer (`infrastructure`) |
 | `infra/clusters/talos/apps.yaml` | Flux Kustomization for workloads (`dependsOn: infrastructure`) |
-| `infra/clusters/talos/apps/cnpg/cluster.yaml` | the `Cluster` CR + `barmanObjectStore` |
+| `infra/clusters/talos/apps/cnpg/cluster.yaml` | the `Cluster` CR + Barman plugin `spec.plugins` |
+| `infra/clusters/talos/apps/cnpg/objectstore.yaml` | Barman Cloud Plugin `ObjectStore` (destination + creds) |
+| `infra/clusters/talos/infrastructure/barman-cloud-plugin/` | vendored plugin v0.16.0 (CRD, Deployment, certs; digest-pinned) |
 | `infra/clusters/talos/apps/cnpg/scheduled-backup.yaml` | daily `ScheduledBackup` |
 | `infra/clusters/talos/apps/cnpg/kustomization.yaml` | bundles the CNPG workload |
 | `infra/clusters/talos/apps/secrets/cnpg-minio.sops.yaml` | **local only**, MinIO keys |
 
 Pinned versions:
 
-- CNPG chart **0.29.1** (operator **1.30.1**; default operand **PostgreSQL 18.4**).
+- CNPG chart **0.30.0** (operator **1.31.0**; default operand **PostgreSQL 18**).
 - Operand image `ghcr.io/cloudnative-pg/postgresql:18.4-system-trixie` pinned by
   digest `sha256:42708a75…98e185`.
-- The `system` image variant is required because the **in-tree**
-  `barmanObjectStore` backend uses the bundled `barman-cloud` binaries.
+- Backups run through the **Barman Cloud Plugin v0.16.0** (CNPG-I), vendored in
+  `infrastructure/barman-cloud-plugin/` (digest-pinned). The in-tree
+  `spec.backup.barmanObjectStore` is deprecated and **removed in CNPG 1.32**.
 
 ## Two layers (infrastructure + apps)
 
@@ -94,7 +97,7 @@ key") that CNPG uses:
 ./mc mb local/cnpg-backups
 ./mc admin user add local cnpg '<strong-password>'
 
-# /volume1/docker/cnpg-policy.json — read bucket metadata, write under talos/, nextcloud/, pullini/ and forgejo/
+# /volume1/docker/cnpg-policy.json — read bucket metadata, write under each app prefix
 cat > /volume1/docker/cnpg-policy.json <<'EOF'
 {
   "Version": "2012-10-17",
@@ -106,8 +109,11 @@ cat > /volume1/docker/cnpg-policy.json <<'EOF'
                  "s3:ListMultipartUploadParts","s3:AbortMultipartUpload"],
       "Resource": ["arn:aws:s3:::cnpg-backups/talos/*",
                    "arn:aws:s3:::cnpg-backups/nextcloud/*",
+                   "arn:aws:s3:::cnpg-backups/nextcloud-v2/*",
                    "arn:aws:s3:::cnpg-backups/pullini/*",
-                   "arn:aws:s3:::cnpg-backups/forgejo/*"] }
+                   "arn:aws:s3:::cnpg-backups/forgejo/*",
+                   "arn:aws:s3:::cnpg-backups/transcributed/*",
+                   "arn:aws:s3:::cnpg-backups/langfuse/*"] }
   ]
 }
 EOF
@@ -171,7 +177,7 @@ kubectl -n databases get cluster postgres                 # STATUS: Cluster in h
 kubectl -n databases get pods                             # postgres-1 1/1
 
 # on-demand base backup
-kubectl cnpg backup databases/postgres --method=barmanObjectStore
+kubectl cnpg backup databases/postgres --method=plugin --plugin-name=barman-cloud.cloudnative-pg.io
 kubectl -n databases get backup                           # phase: completed
 kubectl -n databases describe backup <name>               # Destination Path / Endpoint URL
 
@@ -186,20 +192,25 @@ cluster is created with `enableSuperuserAccess: true`.
 
 ## Backups
 
-- **Continuous WAL archiving** starts as soon as the `backup.barmanObjectStore`
-  stanza is present; `archive_timeout` defaults to 5 min (RPO ≤ 5 min).
-- **Daily base backup** via `ScheduledBackup postgres-daily` at `03:00`
-  (six-field cron, seconds first).
-- **Retention** `30d` is set on the Cluster (`spec.backup.retentionPolicy`).
+Backups use the **Barman Cloud Plugin** (CNPG-I), migrated 2026-12. Each
+namespace has an `ObjectStore` (destination + `cnpg-minio` creds); the `Cluster`
+references it via `spec.plugins` with `isWALArchiver: true` and a `serverName`
+equal to the cluster name (reusing the existing barman catalog/path so PITR
+stays continuous). `ScheduledBackup` uses `method: plugin`.
 
-> `barmanObjectStore` is **deprecated since CNPG 1.26** in favour of the
-> CNPG-I **Barman Cloud Plugin**. It still works and needs no extra components;
-> migrating later requires `cert-manager` + the plugin + an `ObjectStore` CRD
-> and switching `spec.method: plugin`.
+- **Continuous WAL archiving** via the plugin sidecar; `archive_timeout` 5 min
+  (RPO ≤ 5 min).
+- **Daily base backup** via `ScheduledBackup <app>-daily` (six-field cron).
+- **Retention** `30d` is set on the `ObjectStore` (`spec.retentionPolicy`).
+
+> The in-tree `spec.backup.barmanObjectStore` is deprecated (CNPG 1.26) and
+> **removed in 1.32**; every cluster migrated off it. The plugin ships its own
+> cert-manager self-signed Issuer for the operator↔plugin TLS.
 
 ## Restore sketch
 
-Recover into a new Cluster from the same object store:
+Recover into a new Cluster from the same object store (create an `ObjectStore`
+in the target namespace and reference it):
 
 ```yaml
 spec:
@@ -208,12 +219,11 @@ spec:
       source: minio
   externalClusters:
     - name: minio
-      barmanObjectStore:
-        destinationPath: s3://cnpg-backups/talos
-        endpointURL: http://192.168.2.112:9000
-        s3Credentials:
-          accessKeyId:     { name: cnpg-minio, key: ACCESS_KEY_ID }
-          secretAccessKey: { name: cnpg-minio, key: ACCESS_SECRET_KEY }
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: <objectstore-in-this-namespace>
+          serverName: postgres            # source cluster's serverName
 ```
 
 Point-in-time recovery adds `recoveryTarget.targetTime`. Always test a restore
@@ -229,8 +239,8 @@ Point-in-time recovery adds `recoveryTarget.targetTime`. Always test a restore
   needs the other Talos nodes and (ideally) anti-affinity.
 - **`local-path` volumes** are node-local; a `Cluster` instance is pinned to the
   node holding its PVC. Fine for a single node; revisit for multi-node.
-- **`system` operand image** carries `barman-cloud`. If you move to the plugin,
-  switch to `minimal`/`standard`.
+- **Operand image.** The pinned `system` variant carries the barman-cloud
+  binaries; the plugin runs its own, but the pinned operand is unchanged.
 - **Region** is mostly ignored by MinIO; the barman client sends `us-east-1`.
 
 ## Rollback
