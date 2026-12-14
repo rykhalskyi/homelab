@@ -28,3 +28,14 @@ data:
   # Tracing stays off until the Langfuse key pair is added to brass-secrets;
   # the app treats a missing/partial key set as disabled.
   LANGFUSE_BASE_URL: "http://langfuse-web.langfuse.svc.cluster.local:3000"
+
+  # Phase 4.5 sandbox backend: one Pod per workflow run in brass-sandboxes.
+  # Built by the brass repo's "Build sandbox image" workflow; pin the printed
+  # sha-<commit>@sha256:<digest> here when bumping.
+  # Mutating sandbox tools are approval_required (config/security.yaml) and
+  # fail closed until APPROVAL_URL/APPROVAL_TOKEN are supplied via brass-approval.
+  SANDBOX_BACKEND: "kubernetes"
+  SANDBOX_NAMESPACE: "brass-sandboxes"
+  SANDBOX_IMAGE: "ghcr.io/rykhalskyi/brass-sandbox:sha-9551e95792da9acfc231c4dd32b2ec3ecb98f378@sha256:d85d14be374134c48c480281acd798270555707e866a9067ffbf9c117c3a06bd"
+  SANDBOX_RUNNER_PORT: "8080"
+  SANDBOX_STARTUP_TIMEOUT_SECONDS: "60"

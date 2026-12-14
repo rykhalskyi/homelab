@@ -1,0 +1,31 @@
+# Let the Brass Deployment create/read/delete sandbox Pods and per-session
+# NetworkPolicies in this namespace. No exec/logs privileges are needed:
+# Brass talks to the runner over HTTP.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: brass-sandbox-manager
+  namespace: brass-sandboxes
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["create", "get", "list", "watch", "delete"]
+  # Isolated (network: false) sessions create/delete a per-session egress-deny
+  # NetworkPolicy when manage_network_policy is enabled (the default).
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["networkpolicies"]
+    verbs: ["create", "get", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: brass-sandbox-manager
+  namespace: brass-sandboxes
+subjects:
+  - kind: ServiceAccount
+    name: brass
+    namespace: brass
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: brass-sandbox-manager
