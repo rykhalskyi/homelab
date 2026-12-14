@@ -59,10 +59,14 @@ spec:
             # index-aligned with OPENAI_API_KEYS.
             - name: OPENAI_API_BASE_URLS
               value: http://litellm.litellm.svc.cluster.local:4000/v1;http://brass.brass.svc.cluster.local:8000/v1
-            # LiteLLM's fixed master key (a LAN-only dummy) used for both; Brass
-            # does not validate the key yet (the shared bearer lands with D-13).
+            # Index 0 (LiteLLM) uses its fixed dummy key; index 1 (Brass) must
+            # send the bearer from BRASS_API_TOKENS (openwebui client). Stored in
+            # openwebui-secrets as `openai-api-keys: "sk-litellm;<token>"`.
             - name: OPENAI_API_KEYS
-              value: sk-litellm;sk-litellm
+              valueFrom:
+                secretKeyRef:
+                  name: openwebui-secrets
+                  key: openai-api-keys
             # Keep the selector to the single Brass gateway model (index 1); the
             # agent-backed units stay reachable by direct API callers. Selecting
             # `brass` runs the router (automatic workflow/agent selection).

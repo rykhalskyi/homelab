@@ -11,6 +11,12 @@ data:
   LITELLM_BASE_URL: "http://litellm.litellm.svc.cluster.local:4000/v1"
   LITELLM_API_KEY: "sk-litellm"
 
+  # Request auth/authz (Phase 4.5, D-13/D-28). Tokens come from brass-secrets
+  # (BRASS_API_TOKENS=openwebui:<token>, ...). Only the Open WebUI token client
+  # may assert X-OpenWebUI-User-* identity headers.
+  BRASS_AUTH_ENABLED: "true"
+  BRASS_FORWARDED_IDENTITY_CLIENTS: "openwebui"
+
   # Routing Phase A (D-20/D-22): rules -> in-memory embedding nearest-card ->
   # fallback. Disable with ROUTING_ENABLED=false to force Tier 0 only.
   ROUTING_ENABLED: "true"
