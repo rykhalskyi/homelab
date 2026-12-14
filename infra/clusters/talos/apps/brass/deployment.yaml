@@ -63,6 +63,12 @@ spec:
             - secretRef:
                 name: brass-mcp
                 optional: true
+            # Optional: webhook approver (APPROVAL_URL/APPROVAL_TOKEN) from the
+            # out-of-band brass-approval Secret. Without it, approval_required
+            # tools (including sandbox exec/write/patch) fail closed.
+            - secretRef:
+                name: brass-approval
+                optional: true
           readinessProbe:
             httpGet:
               path: /health

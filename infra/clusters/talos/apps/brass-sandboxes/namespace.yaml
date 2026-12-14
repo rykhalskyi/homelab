@@ -1,6 +1,10 @@
 # Dedicated namespace for ephemeral Brass sandbox Pods (one per workflow run).
 # Plain non-privileged Pods running the HTTP sandbox runner; restricted Pod
 # Security matches the non-root/read-only-rootfs pod spec Brass creates.
+#
+# If ghcr.io/rykhalskyi/brass-sandbox is private, create a dockerconfigjson
+# pull Secret in this namespace and attach it to the `default` ServiceAccount
+# (Brass's generated Pod spec has no imagePullSecrets; it uses that account).
 apiVersion: v1
 kind: Namespace
 metadata:

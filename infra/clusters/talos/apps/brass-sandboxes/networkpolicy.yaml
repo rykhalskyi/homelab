@@ -1,6 +1,6 @@
 # Sandbox Pods accept HTTP only from the Brass namespace, on the runner port.
-# Egress defaults to cluster DNS only; profiles with network: true get label
-# brass-network=enabled and the second policy opens outbound 80/443 + git.
+# All sandbox Pods start with no egress. Profiles with network: true get label
+# brass-network=enabled and the second policy opens public internet + DNS.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -20,22 +20,10 @@ spec:
               kubernetes.io/metadata.name: brass
       ports:
         - protocol: TCP
-          port: 8080
-  egress:
-    - to:
-        - ipBlock:
-            cidr: 10.96.0.10/32
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
-          podSelector:
-            matchLabels:
-              k8s-app: kube-dns
-      ports:
-        - protocol: UDP
-          port: 53
-        - protocol: TCP
-          port: 53
+          # Named containerPort "sandbox" in Brass's pod manifest tracks
+          # SANDBOX_RUNNER_PORT automatically.
+          port: sandbox
+  egress: []
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -50,10 +38,39 @@ spec:
   policyTypes:
     - Egress
   egress:
-    # Outbound for git clone/fetch and package installs. Exclude link-local
-    # metadata addresses; tighten to specific registries/forges if needed.
+    # Public internet only: 0.0.0.0/0 minus private/overlay/link-local ranges.
+    # Ports cover HTTP/HTTPS, git+ssh, and git:// for clone/fetch and installs.
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
             except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 100.64.0.0/10
               - 169.254.0.0/16
+      ports:
+        - protocol: TCP
+          port: 80
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 22
+        - protocol: TCP
+          port: 9418
+    # Cluster DNS only. The ipBlock covers pre-DNAT enforcement, the pod
+    # selector covers post-DNAT (backend CoreDNS pods).
+    - to:
+        - ipBlock:
+            cidr: 10.96.0.10/32
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
