@@ -1,0 +1,25 @@
+# Let the Brass Deployment create/read/delete sandbox Pods in this namespace.
+# No exec/logs privileges are needed: Brass talks to the runner over HTTP.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: brass-sandbox-manager
+  namespace: brass-sandboxes
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["create", "get", "list", "watch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: brass-sandbox-manager
+  namespace: brass-sandboxes
+subjects:
+  - kind: ServiceAccount
+    name: brass
+    namespace: brass
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: brass-sandbox-manager

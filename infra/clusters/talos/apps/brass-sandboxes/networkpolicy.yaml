@@ -1,0 +1,59 @@
+# Sandbox Pods accept HTTP only from the Brass namespace, on the runner port.
+# Egress defaults to cluster DNS only; profiles with network: true get label
+# brass-network=enabled and the second policy opens outbound 80/443 + git.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: brass-sandbox-isolated
+  namespace: brass-sandboxes
+spec:
+  podSelector:
+    matchLabels:
+      app: brass-sandbox
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: brass
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 10.96.0.10/32
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: brass-sandbox-network-enabled
+  namespace: brass-sandboxes
+spec:
+  podSelector:
+    matchLabels:
+      app: brass-sandbox
+      brass-network: enabled
+  policyTypes:
+    - Egress
+  egress:
+    # Outbound for git clone/fetch and package installs. Exclude link-local
+    # metadata addresses; tighten to specific registries/forges if needed.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 169.254.0.0/16
