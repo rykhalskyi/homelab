@@ -36,6 +36,6 @@ data:
   # fail closed until APPROVAL_URL/APPROVAL_TOKEN are supplied via brass-approval.
   SANDBOX_BACKEND: "kubernetes"
   SANDBOX_NAMESPACE: "brass-sandboxes"
-  SANDBOX_IMAGE: "ghcr.io/rykhalskyi/brass-sandbox:sha-9551e95792da9acfc231c4dd32b2ec3ecb98f378@sha256:d85d14be374134c48c480281acd798270555707e866a9067ffbf9c117c3a06bd"
+  SANDBOX_IMAGE: "ghcr.io/rykhalskyi/brass-sandbox:sha-a7e8d6a13fc86982dd6aa3bbecff11ad3c58c23e@sha256:024221b76c8b5b034f5d425cd350e0a19af3421c83f29b999dbb4ad08454e4f3"
   SANDBOX_RUNNER_PORT: "8080"
   SANDBOX_STARTUP_TIMEOUT_SECONDS: "60"
