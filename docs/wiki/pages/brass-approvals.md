@@ -22,11 +22,12 @@ Related: `apps/brass/` manifests, `apps/openwebui/`, `apps/secrets/`.
 - **Brass config:** `apps/brass/configmap.yaml` sets `APPROVAL_BACKEND=durable`,
   `APPROVAL_TTL_SECONDS=600`, inline buttons and fallback link on, and
   `APPROVAL_PUBLIC_URL=https://brass.lan.otakeessen.com`.
-- **Fallback page:** `https://brass.lan.otakeessen.com/approvals/<id>` is served
-  by Brass on the existing LAN-only ingress. The unguessable approval id is the
-  capability in the URL (no token query string); the page form also carries a
-  per-approval link token and CSRF token, and responses set `Cache-Control:
-  no-store` / `Referrer-Policy: no-referrer`. The browser must be on the LAN.
+- **Fallback page:** `https://brass.lan.otakeessen.com/approvals/<id>#token=...&csrf=...`
+  is served by Brass on the existing LAN-only ingress. Tokens live in the URL
+  fragment (not sent to the server, logs, or referrers); the page loads no token
+  values by id (the id is not a capability) and JS copies the fragment tokens
+  into the POST form. Responses set `Cache-Control: no-store` /
+  `Referrer-Policy: no-referrer`. The browser must be on the LAN.
 - **Open WebUI plugin (primary):** paste
   `brass/integrations/openwebui/brass_approval_buttons.py` into Open WebUI
   Admin -> Functions -> Create, save, and enable it globally or on the `brass`
