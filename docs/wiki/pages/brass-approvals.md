@@ -35,6 +35,16 @@ Related: `apps/brass/` manifests, `apps/openwebui/`, `apps/secrets/`.
   `openwebui-data` PVC). It parses the `<!-- brass:approval:... -->` marker and
   renders inline forms that POST directly to the Brass decision endpoint with
   the approval/CSRF tokens — no Brass API token is stored in Open WebUI.
+- **Continuation encryption (recommended):** set `APPROVAL_ENCRYPTION_KEY` in the
+  `brass-secrets` Secret (a stable Fernet key) so pending approval continuations
+  survive database URL/password changes. Without it, Brass derives a key from
+  `DATABASE_URL`; if that changes, old pending approvals fail closed with
+  `resume_status: failed`.
+  ```bash
+  python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
+  # add `APPROVAL_ENCRYPTION_KEY: "<printed key>"` to apps/secrets/brass-secrets.sops.yaml
+  # (and secret.example.yaml for local reminders), re-encrypt with sops, apply, roll out Brass.
+  ```
 - **Legacy webhook (optional):** `brass-approval` Secret with `APPROVAL_URL`/
   `APPROVAL_TOKEN` is only used when `APPROVAL_BACKEND=webhook`.
 
