@@ -1067,3 +1067,7 @@ all 8 CNPG clusters, Cilium, and Flux between nodes. Kubernetes stays at
 v1.14.8 via `talosctl patch mc` (UnattendedInstallConfig), updated the
 committed `nodes/node-three/patch.yaml`, and bumped the v1.14.8 example tags in
 [[Adding a Talos node]] and [[Talos common commands]].
+
+## [2026-12-16] ingest | Brass approvals on Talos
+
+Added [[Brass approvals on Talos (Open WebUI buttons + fallback page)]] covering durable PostgreSQL approval records, Open WebUI inline buttons, the hosted fallback page, rollout/verification, and rollback.

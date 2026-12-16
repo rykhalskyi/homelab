@@ -21,6 +21,8 @@ Home-server DevOps notes and runnable how-tos (server `node-one`).
 
 - [[k3s config graph: entrypoint, Kustomizations, and leaves]] — [open](pages/k3s-config-graph.md) — (2026-10-03, 0 sources) — **historical** (tree removed 2026-10-30) — a map of every YAML manifest under the retired `infra/clusters/k8s/`: the Flux entrypoint (`clusters/k8s`), the `infrastructure`/`apps` Kustomizations, and every config reference down to the leaves (Helm charts, OCI chart, Secrets, StorageClasses, the Cloudflare tunnel). Four Mermaid diagrams (reconcile chain, infrastructure root, apps root, runtime edge) plus an edge table and the gotchas — `apps/secrets/` is gitignored and applied out of band via `apply.sh`, and `flux-system` must stay listed or Flux prunes itself.
 
+- [[Brass approvals on Talos (Open WebUI buttons + fallback page)]] — [open](pages/brass-approvals.md) — (2026-12-16, 0 sources) — durable approvals in the existing `brass` CNPG database: Open WebUI inline Approve/Deny buttons from the Brass plugin, hosted fallback page on the LAN ingress, configmap/deployment wiring, verification, and rollback.
+
 ## Cluster access
 
 - [[Talos CLI: common commands (dashboard, status, shutdown)]] — [open](pages/talos-common-commands.md) — (2026-10-08, 0 sources) — everyday `talosctl` for the Talos cluster (`node-two`): config/context, the live `talosctl dashboard`, status/health/logs, reboot/shutdown, etcd/bootstrap, machine-config commands, and the rolling Talos OS upgrade runbook. Notes the Talos gRPC API (mTLS, port 50000) and that `talosctl` acts on the machine, not on Kubernetes objects.
