@@ -27,7 +27,7 @@ spec:
       labels:
         app: brass
     spec:
-      serviceAccountName: brass
+      serviceAccountName: brass-app
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001

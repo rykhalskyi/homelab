@@ -23,7 +23,7 @@ metadata:
   namespace: brass-sandboxes
 subjects:
   - kind: ServiceAccount
-    name: brass
+    name: brass-app
     namespace: brass
 roleRef:
   apiGroup: rbac.authorization.k8s.io
