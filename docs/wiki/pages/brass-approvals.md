@@ -48,6 +48,13 @@ Related: `apps/brass/` manifests, `apps/openwebui/`, `apps/secrets/`.
 - **Legacy webhook (optional):** `brass-approval` Secret with `APPROVAL_URL`/
   `APPROVAL_TOKEN` is only used when `APPROVAL_BACKEND=webhook`.
 
+## ServiceAccount note
+
+Brass runs as ServiceAccount `brass-app` (not `brass`): CloudNativePG owns the
+`brass` ServiceAccount for its PostgreSQL Cluster pods and sets
+`automountServiceAccountToken: false` on it. The `brass-sandbox-manager`
+RoleBinding in `brass-sandboxes` binds `system:serviceaccount:brass:brass-app`.
+
 ## Rollout
 
 1. In the Brass repo, merge the durable-approvals PR and let the **Build image**
