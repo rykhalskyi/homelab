@@ -11,6 +11,12 @@ data:
   LITELLM_BASE_URL: "http://litellm.litellm.svc.cluster.local:4000/v1"
   LITELLM_API_KEY: "sk-litellm"
 
+  # Core registry store (Phase 5 / A2.1): load agents, workflows, MCP servers,
+  # skills and sandbox profiles from PostgreSQL (DATABASE_URL comes from
+  # brass-secrets). First boot seeds the store once from the baked YAML files;
+  # requires a Brass image with REGISTRY_BACKEND support.
+  REGISTRY_BACKEND: "postgres"
+
   # Request auth/authz (Phase 4.5, D-13/D-28). Tokens come from brass-secrets
   # (BRASS_API_TOKENS=openwebui:<token>, ...). Only the Open WebUI token client
   # may assert X-OpenWebUI-User-* identity headers.
