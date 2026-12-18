@@ -16,8 +16,8 @@ Open WebUI and a VS Code OpenAI-compatible add-in talk to it through
 the Ollama setup it replaced; there is no benchmark automation.
 
 The router loads one model at a time (`--models-max 1`) and unloads the previous
-one when a different model is requested. The llama.cpp preset pins a
-4096-token context.
+one when a different model is requested. The llama.cpp preset pins an
+8192-token context.
 
 **Two additional llama.cpp servers run alongside the router (added 2026-12-08):**
 
@@ -49,11 +49,11 @@ predates nothing — `b12063 > b11429`, the first build with `/v1/systemone`).
 | Image | `ghcr.io/ggml-org/llama.cpp:server@sha256:10a38e6c…` (build `b12063`) |
 | Models | five Q4_K_M GGUFs, ~10.2 GB total, on a 20Gi `local-path` PVC |
 | Resources | requests `1 CPU / 4Gi`; limits `4800m` / `9Gi` |
-| Runtime flags | `c = 4096`, `t = 6`, `np = 1`, `flash-attn = auto`, `jinja = true` (Gemma 3: `false`) |
+| Runtime flags | `c = 8192`, `t = 6`, `np = 1`, `flash-attn = auto`, `jinja = true` (Gemma 3: `false`) |
 | Residency | `--models-max 1`: one llama.cpp model loaded at a time |
 | Auth | none on llama.cpp; keep the Service ClusterIP-only |
 
-The llama.cpp preset pins `c = 4096`. Everything stays LAN-only: the Cloudflare
+The llama.cpp preset pins `c = 8192`. Everything stays LAN-only: the Cloudflare
 tunnel 404s the whole `lan` sub-zone.
 
 ## Architecture
@@ -175,7 +175,7 @@ Notes for coding add-ins:
 
 - `qwen2.5-coder-3b-cpp` and `llama3.2-3b-cpp` support tool calling through
   llama.cpp's Jinja template; `gemma3-1b-cpp` and `gemma3-4b-cpp` do not.
-- The llama.cpp context is 4096. Large editor context can still be truncated;
+- The llama.cpp context is 8192. Large editor context can still be truncated;
   keep the add-in's context small on CPU.
 - `qwen3.5-4b-cpp` is the strongest of the small models.
 

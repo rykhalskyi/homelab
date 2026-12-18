@@ -8,7 +8,7 @@
 # the last colon (for example `3b-cpp` becomes `3b-CPP`), which would make the
 # advertised ID differ from the LiteLLM alias.
 #
-# `c = 4096` is the llama.cpp context window.
+# `c = 8192` is the llama.cpp context window.
 # `t = 6` uses the i5-9500's 6 cores, `np = 1` keeps one request in flight, and
 # `jinja = true` enables tool calling for the models that support it.
 #
@@ -34,7 +34,7 @@ data:
     version = 1
 
     [*]
-    c = 4096
+    c = 8192
     t = 6
     np = 1
     flash-attn = auto
