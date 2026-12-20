@@ -53,6 +53,6 @@ data:
   # for durable approval in the approval flow above.
   SANDBOX_BACKEND: "kubernetes"
   SANDBOX_NAMESPACE: "brass-sandboxes"
-  SANDBOX_IMAGE: "ghcr.io/rykhalskyi/brass-sandbox:sha-9dac70f39b97b48715866d946fe8877b292dfb8c@sha256:f64a5a14dbcf66e710d3eae9dd740b7182c7da61aeb56dc9815706f061e955d7"
+  SANDBOX_IMAGE: "ghcr.io/rykhalskyi/brass-sandbox:sha-1cba74ba3f8de68c47ef73cafd634966a74669a6@sha256:547cd2ede57e4c6bbeacd9388a934a70e14f338a6fd2d4ea7c31200e81e866cc"
   SANDBOX_RUNNER_PORT: "8080"
   SANDBOX_STARTUP_TIMEOUT_SECONDS: "60"
