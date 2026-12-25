@@ -64,6 +64,14 @@ data:
           model: deepseek/deepseek-chat
           api_key: os.environ/DEEPSEEK_API_KEY
           timeout: 600
+      # SiliconFlow cloud model (OpenAI-compatible endpoint). The API key comes
+      # from the out-of-band `litellm-siliconflow` Secret (SILICONFLOW_API_KEY).
+      - model_name: tencent/Hy4.1-flash
+        litellm_params:
+          model: openai/tencent/Hy4.1-flash
+          api_base: https://api.siliconflow.com/v1
+          api_key: os.environ/SILICONFLOW_API_KEY
+          timeout: 600
 
     # The local llama.cpp models have a 4096-token window. n8n Assistant sends
     # much larger prompts (~34k tokens), so route context-overflow requests to

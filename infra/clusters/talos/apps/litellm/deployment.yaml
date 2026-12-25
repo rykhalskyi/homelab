@@ -34,7 +34,7 @@ spec:
       labels:
         app: litellm
       annotations:
-        homelab/litellm-config-version: "8"
+        homelab/litellm-config-version: "9"
     spec:
       securityContext:
         seccompProfile:
@@ -73,6 +73,12 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: litellm-deepseek
+                  key: api-key
+            # SiliconFlow cloud model (model_list entry `tencent/Hy4.1-flash`).
+            - name: SILICONFLOW_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: litellm-siliconflow
                   key: api-key
           volumeMounts:
             - name: config
