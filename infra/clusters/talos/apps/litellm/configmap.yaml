@@ -48,6 +48,12 @@ data:
           api_base: http://llamacpp.llamacpp.svc.cluster.local:8080/v1
           api_key: dummy
           timeout: 600
+      - model_name: qwen2.5-7b-cpp
+        litellm_params:
+          model: openai/qwen2.5-7b-cpp
+          api_base: http://llamacpp.llamacpp.svc.cluster.local:8080/v1
+          api_key: dummy
+          timeout: 600
       # Dedicated embedding server on node-one (bge-m3, 1024-dim, CLS pooling).
       # Brass's hybrid router uses this as its only embedding backend.
       - model_name: embedding-default
@@ -83,6 +89,7 @@ data:
         - gemma3-1b-cpp: ["deepseek-chat"]
         - gemma3-4b-cpp: ["deepseek-chat"]
         - qwen3.5-4b-cpp: ["deepseek-chat"]
+        - qwen2.5-7b-cpp: ["deepseek-chat"]
 
     litellm_settings:
       drop_params: true

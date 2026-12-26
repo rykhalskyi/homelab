@@ -1,16 +1,17 @@
 ---
 tags: [llama-cpp, llm, litellm, open-webui, vscode, talos, kubernetes, flux, lan, node-three, deployment, embedding, bge-m3, decision-model, systemone]
-date: 2026-12-08
+date: 2026-12-26
 source_count: 0
 ---
 
 # llama.cpp router on Talos (LAN-only, node-three)
 
-**Status: live and verified 2026-11-03; `gemma3-4b-cpp` added 2026-11-18. The
+**Status: live and verified 2026-11-03; `gemma3-4b-cpp` added 2026-11-18;
+`qwen2.5-7b-cpp` added 2026-12-26. The
 2026-11-21 `gemma4-12b-cpp` experiment was dropped: ~1–2 tok/s on CPU.
 Ollama was removed on 2026-11-03, so llama.cpp is now the only CPU inference
 runtime.** It uses llama.cpp's native
-**router mode** so one Deployment serves all five models through LiteLLM.
+**router mode** so one Deployment serves all six models through LiteLLM.
 Open WebUI and a VS Code OpenAI-compatible add-in talk to it through
 `llm.lan.otakeessen.com/v1`. In a local A/B test it was about 10% faster than
 the Ollama setup it replaced; there is no benchmark automation.
@@ -44,10 +45,10 @@ predates nothing — `b12063 > b11429`, the first build with `/v1/systemone`).
 | llama.cpp API (in cluster) | `http://llamacpp.llamacpp.svc.cluster.local:8080/v1` (OpenAI-compatible) |
 | llama.cpp LAN entry | through LiteLLM only: `https://llm.lan.otakeessen.com/v1` |
 | LiteLLM key | `sk-litellm` (LAN-only dummy, not a security boundary) |
-| Model IDs | `llama3.2-3b-cpp`, `qwen2.5-coder-3b-cpp`, `gemma3-1b-cpp`, `gemma3-4b-cpp`, `qwen3.5-4b-cpp` |
+| Model IDs | `llama3.2-3b-cpp`, `qwen2.5-coder-3b-cpp`, `gemma3-1b-cpp`, `gemma3-4b-cpp`, `qwen3.5-4b-cpp`, `qwen2.5-7b-cpp` |
 | Node | `node-three` (`192.168.2.235`), i5-9500 (6 cores / 6 threads), ~32 GB RAM, no GPU |
 | Image | `ghcr.io/ggml-org/llama.cpp:server@sha256:10a38e6c…` (build `b12063`) |
-| Models | five Q4_K_M GGUFs, ~10.2 GB total, on a 20Gi `local-path` PVC |
+| Models | six Q4_K_M GGUFs, ~14.8 GB total, on a 20Gi `local-path` PVC |
 | Resources | requests `1 CPU / 4Gi`; limits `4800m` / `9Gi` |
 | Runtime flags | `c = 8192`, `t = 6`, `np = 1`, `flash-attn = auto`, `jinja = true` (Gemma 3: `false`) |
 | Residency | `--models-max 1`: one llama.cpp model loaded at a time |
@@ -91,8 +92,9 @@ would become `3b-CPP`), which would break the LiteLLM mapping.
 | `gemma3-1b-cpp` | `unsloth/gemma-3-1b-it-GGUF` @ `f0b45be…` | `gemma-3-1b-it-Q4_K_M.gguf` | 0.81 GB |
 | `gemma3-4b-cpp` | `unsloth/gemma-3-4b-it-GGUF` @ `5a3566e…` | `gemma-3-4b-it-Q4_K_M.gguf` | 2.49 GB |
 | `qwen3.5-4b-cpp` | `unsloth/Qwen3.5-4B-GGUF` @ `e87f176…` | `Qwen3.5-4B-Q4_K_M.gguf` | 2.74 GB |
+| `qwen2.5-7b-cpp` | `bartowski/Qwen2.5-7B-Instruct-GGUF` @ `8911e8a…` | `Qwen2.5-7B-Instruct-Q4_K_M.gguf` | 4.68 GB |
 
-Full pinned URLs are in `llamacpp/deployment.yaml`. All five are Q4_K_M GGUF
+Full pinned URLs are in `llamacpp/deployment.yaml`. All six are Q4_K_M GGUF
 builds; the exact quant and file are pinned per model.
 
 ### Auxiliary servers (embedding + decision experiments)
@@ -140,9 +142,9 @@ All paths are under `infra/clusters/talos/apps/llamacpp/`:
 | `kustomization.yaml` | resources |
 
 `apps/kustomization.yaml` lists `llamacpp` so Flux reconciles it after
-`infrastructure`. LiteLLM gets five `-cpp` aliases **plus `embedding-default`**
+`infrastructure`. LiteLLM gets six `-cpp` aliases **plus `embedding-default`**
 from `litellm/configmap.yaml`; bump `homelab/litellm-config-version` on the
-LiteLLM Deployment when that ConfigMap changes (currently `"8"`). Likewise, bump
+LiteLLM Deployment when that ConfigMap changes (currently `"9"`). Likewise, bump
 `homelab/llamacpp-preset-version` when `models.ini` changes: the router reads
 the file at start and does not watch the mounted ConfigMap. `POST
 /models/reload` on the router also re-reads it. The three auxiliary Deployments
@@ -163,7 +165,7 @@ Any extension that speaks the OpenAI API (Continue, Cline, Roo Code, …):
 ```text
 Base URL: https://llm.lan.otakeessen.com/v1
 API key:  sk-litellm
-Model:    llama3.2-3b-cpp   (or qwen2.5-coder-3b-cpp / gemma3-1b-cpp / gemma3-4b-cpp / qwen3.5-4b-cpp)
+Model:    llama3.2-3b-cpp   (or qwen2.5-coder-3b-cpp / gemma3-1b-cpp / gemma3-4b-cpp / qwen3.5-4b-cpp / qwen2.5-7b-cpp)
 ```
 
 The machine must resolve
@@ -177,7 +179,8 @@ Notes for coding add-ins:
   llama.cpp's Jinja template; `gemma3-1b-cpp` and `gemma3-4b-cpp` do not.
 - The llama.cpp context is 8192. Large editor context can still be truncated;
   keep the add-in's context small on CPU.
-- `qwen3.5-4b-cpp` is the strongest of the small models.
+- `qwen3.5-4b-cpp` and `qwen2.5-7b-cpp` are the strongest of the local models;
+  the 7B is slower on the 6-core CPU but usually more capable.
 
 ### OpenAI-compatible API
 
@@ -261,10 +264,10 @@ kubectl -n llamacpp get pod -o wide
 kubectl -n llamacpp logs deploy/llamacpp -c download-models
 kubectl -n llamacpp logs deploy/llamacpp -c llama-server
 
-# The router lists all five preset IDs.
+# The router lists all six preset IDs.
 kubectl -n llamacpp run --rm curl -- -s http://llamacpp:8080/v1/models
 
-# LiteLLM lists the five -cpp models plus embedding-default.
+# LiteLLM lists the six -cpp models plus embedding-default.
 kubectl -n litellm run --rm curl -- -s \
   http://litellm:4000/v1/models -H 'Authorization: Bearer sk-litellm'
 
