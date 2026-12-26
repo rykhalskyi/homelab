@@ -144,7 +144,7 @@ All paths are under `infra/clusters/talos/apps/llamacpp/`:
 `apps/kustomization.yaml` lists `llamacpp` so Flux reconciles it after
 `infrastructure`. LiteLLM gets six `-cpp` aliases **plus `embedding-default`**
 from `litellm/configmap.yaml`; bump `homelab/litellm-config-version` on the
-LiteLLM Deployment when that ConfigMap changes (currently `"9"`). Likewise, bump
+LiteLLM Deployment when that ConfigMap changes (currently `"10"`). Likewise, bump
 `homelab/llamacpp-preset-version` when `models.ini` changes: the router reads
 the file at start and does not watch the mounted ConfigMap. `POST
 /models/reload` on the router also re-reads it. The three auxiliary Deployments
