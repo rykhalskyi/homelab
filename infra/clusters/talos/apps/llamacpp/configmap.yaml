@@ -56,3 +56,6 @@ data:
 
     [qwen3.5-4b-cpp]
     model = /models/Qwen3.5-4B-Q4_K_M.gguf
+
+    [qwen2.5-7b-cpp]
+    model = /models/Qwen2.5-7B-Instruct-Q4_K_M.gguf

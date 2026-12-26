@@ -1071,3 +1071,12 @@ committed `nodes/node-three/patch.yaml`, and bumped the v1.14.8 example tags in
 ## [2026-12-16] ingest | Brass approvals on Talos
 
 Added [[Brass approvals on Talos (Open WebUI buttons + fallback page)]] covering durable PostgreSQL approval records, Open WebUI inline buttons, the hosted fallback page, rollout/verification, and rollback.
+
+## [2026-12-26] change | add qwen2.5-7b-cpp to llama.cpp router
+
+Added the `qwen2.5-7b-cpp` preset to `llamacpp-presets` (bartowski
+`Qwen2.5-7B-Instruct-Q4_K_M.gguf` @ `8911e8a…`, 4.68 GB) and its initContainer
+download, bumped `homelab/llamacpp-preset-version` to `"6"`, added the matching
+`qwen2.5-7b-cpp` LiteLLM alias + DeepSeek context fallback (bumping
+`homelab/litellm-config-version` to `"9"`), and updated
+[[llama.cpp router on Talos (LAN-only, node-three)]] for six presets / ~14.8 GB.
