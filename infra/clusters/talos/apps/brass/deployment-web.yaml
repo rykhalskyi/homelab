@@ -1,0 +1,96 @@
+# Brass Section Web UI: Angular SPA + local BFF, served LAN-only.
+#
+# The image is built by the brass repo's "Build image" workflow (web-image job)
+# and pinned here as tag@digest. The BFF serves the SPA, keeps Brass bearer
+# tokens server-side, maps local accounts to Brass admin/chat identities and
+# proxies /api, /v1 and SSE to the in-cluster Brass Service.
+#
+# Accounts come from the out-of-band `brass-web-secrets` Secret (key
+# `accounts.yaml`), which also supplies `chat-token` (a client token that Brass
+# trusts for X-OpenWebUI-User-* forwarding, e.g. the `openwebui` client).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: brass-web
+  namespace: brass
+  labels:
+    app: brass-web
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: brass-web
+  template:
+    metadata:
+      labels:
+        app: brass-web
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: brass-web
+          image: ghcr.io/rykhalskyi/brass:web-sha-c211eed0ad11c5a77bf51a7b051abb249fc0bc0d@sha256:4325ba603f7799f85b013c0b7570a946e91f1917846e5891400ba2a8feb31ce2
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: BRASS_WEB_BACKEND_URL
+              value: http://brass.brass.svc.cluster.local:8000
+            - name: BRASS_WEB_ACCOUNTS_FILE
+              value: /app/accounts.yaml
+            - name: BRASS_WEB_ADMIN_TOKENS
+              valueFrom:
+                secretKeyRef:
+                  name: brass-secrets
+                  key: BRASS_ADMIN_TOKENS
+            - name: BRASS_WEB_CHAT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: brass-web-secrets
+                  key: chat-token
+            - name: BRASS_WEB_FORWARD_IDENTITY
+              value: "true"
+            - name: BRASS_WEB_COOKIE_SECURE
+              value: "true"
+          volumeMounts:
+            - name: accounts
+              mountPath: /app/accounts.yaml
+              subPath: accounts.yaml
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+      volumes:
+        - name: accounts
+          secret:
+            secretName: brass-web-secrets
+            items:
+              - key: accounts.yaml
+                path: accounts.yaml

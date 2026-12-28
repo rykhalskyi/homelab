@@ -9,5 +9,9 @@ resources:
   - deployment.yaml
   - service.yaml
   - ingress-lan.yaml
-# `secret.example.yaml` is intentionally not listed: create `brass-secrets`
-# out of band (SOPS, see apps/secrets/) before Flux rolls the Deployment out.
+  - deployment-web.yaml
+  - service-web.yaml
+  - ingress-web-lan.yaml
+# `secret.example.yaml` and `brass-web-secret.example.yaml` are intentionally not
+# listed: create `brass-secrets` and `brass-web-secrets` out of band (SOPS, see
+# apps/secrets/) before Flux rolls the Deployments out.

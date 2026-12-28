@@ -121,6 +121,10 @@ spec:
                 href: https://n8n.lan.otakeessen.com/
                 description: Workflow automation and AI agents
         - Own Applications:
+            - Brass Section:
+                icon: https://raw.githubusercontent.com/rykhalskyi/brass/main/web/public/logo.svg
+                href: https://brass-web.lan.otakeessen.com/
+                description: Multi-agent orchestration console
             - Pullini:
                 icon: bookstack.png
                 href: https://wiki.otakeessen.com/
