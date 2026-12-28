@@ -1,0 +1,23 @@
+# LAN-only HTTPS for the Brass Section Web UI. Keeps the API/approval fallback
+# host (brass.lan.otakeessen.com) on the backend Service.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: brass-web-lan
+  namespace: brass
+  annotations:
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: brass-web.lan.otakeessen.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: brass-web
+                port:
+                  number: 8080
