@@ -35,7 +35,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: brass-web
-          image: ghcr.io/rykhalskyi/brass:web-sha-c211eed0ad11c5a77bf51a7b051abb249fc0bc0d@sha256:4325ba603f7799f85b013c0b7570a946e91f1917846e5891400ba2a8feb31ce2
+          image: ghcr.io/rykhalskyi/brass:web-sha-13417c4b0c5f0a32eda1d5ce640173b0f7e46b77@sha256:d29b7c5024fc6f60dff6e13744427e800030d7d35e5f98283e3752801c38458f
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
