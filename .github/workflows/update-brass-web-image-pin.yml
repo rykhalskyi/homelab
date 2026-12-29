@@ -1,0 +1,126 @@
+name: talos/brass 1/1 Pin brass web image
+
+# Manually pins `infra/clusters/talos/apps/brass/deployment-web.yaml` to a web
+# image built by the brass repo's "Build image" workflow (web-image job,
+# `ghcr.io/rykhalskyi/brass:web-sha-<commit>`). It resolves the digest from GHCR
+# and opens a PR that rewrites the image reference to
+# `web-sha-<commit>@sha256:<digest>`.
+#
+# This is intentionally separate from `update-brass-image-pin.yml` so the
+# backend and Web UI can be pinned or left unchanged independently:
+#   - run this workflow to update only the Web UI image;
+#   - run update-brass-image-pin.yml to update only the backend image.
+#
+# Manual only: run it from Actions -> "talos/brass 1/1 Pin brass web image" ->
+# "Run workflow". Leave `sha` empty to pin the newest built web image: it reads
+# the commit from the `web-latest` image's
+# `org.opencontainers.image.revision` label, so no access to the (private) brass
+# repo is needed. Pass `sha` to pin a specific build.
+#
+# The GHCR package must be public (or this workflow needs a pull credential).
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'Commit SHA to pin (web-sha-<sha> image tag). Empty = newest built web image (its embedded revision).'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-brass-web-image-pin
+  cancel-in-progress: false
+
+jobs:
+  pin:
+    name: Refresh web deployment image
+    runs-on: ubuntu-latest
+    if: github.repository == 'rykhalskyi/homelab'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Resolve web image digest
+        id: resolve
+        env:
+          IMAGE: ghcr.io/rykhalskyi/brass
+          INPUT_SHA: ${{ github.event.inputs.sha }}
+        run: |
+          set -euo pipefail
+          sha="${INPUT_SHA:-}"
+          if [ -z "$sha" ]; then
+            labels="$(docker buildx imagetools inspect "${IMAGE}:web-latest" --format '{{json .Image.Config.Labels}}')" \
+              || { echo "::error::could not read ${IMAGE}:web-latest"; exit 1; }
+            sha="$(printf '%s' "$labels" | jq -r '."org.opencontainers.image.revision" // empty')"
+            [ -n "$sha" ] || {
+              echo "::error::${IMAGE}:web-latest has no org.opencontainers.image.revision label; pass the sha input explicitly."
+              exit 1
+            }
+            echo "Resolved newest web image revision: ${sha}"
+          fi
+          tag="web-sha-${sha}"
+          digest="$(docker buildx imagetools inspect "${IMAGE}:${tag}" --format '{{.Manifest.Digest}}')"
+          [ -n "$digest" ] || { echo "::error::could not resolve digest for ${IMAGE}:${tag}"; exit 1; }
+
+          image="${IMAGE}:${tag}@${digest}"
+          file=infra/clusters/talos/apps/brass/deployment-web.yaml
+          current="$(grep -oE 'rykhalskyi/brass:web-[^[:space:]]+' "$file" | head -n1 || true)"
+
+          {
+            echo "sha=${sha}"
+            echo "short=${sha:0:7}"
+            echo "image=${image}"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Resolved: ${image}"
+          echo "Pinned:   ${current:-none}"
+          if [ "$image" = "$current" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Already pinned to this digest - nothing to do."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Update deployment-web.yaml
+        if: steps.resolve.outputs.changed == 'true'
+        env:
+          IMAGE: ${{ steps.resolve.outputs.image }}
+        run: |
+          set -euo pipefail
+          file=infra/clusters/talos/apps/brass/deployment-web.yaml
+          sed -i -E "s|^(\s*image: ).*rykhalskyi/brass:web-[^[:space:]]*.*$|\1${IMAGE}|" "$file"
+
+      - name: Show diff
+        if: steps.resolve.outputs.changed == 'true'
+        run: git --no-pager diff
+
+      - name: Open pull request
+        if: steps.resolve.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: bot/brass-web-image-${{ steps.resolve.outputs.short }}
+          base: main
+          delete-branch: true
+          title: "Pin brass web image to web-sha-${{ steps.resolve.outputs.short }}"
+          commit-message: "Pin brass web image to web-sha-${{ steps.resolve.outputs.short }}"
+          labels: |
+            dependencies
+          body: |
+            Manual pin of the brass Web UI image
+            `ghcr.io/rykhalskyi/brass:web-sha-${{ steps.resolve.outputs.sha }}`.
+
+            - web image: `${{ steps.resolve.outputs.image }}`
+
+            Only `infra/clusters/talos/apps/brass/deployment-web.yaml` is updated;
+            the backend `deployment.yaml` pin is left unchanged.
+
+            Merge; Flux on the `talos` cluster reconciles the new image within its
+            `apps` interval.
